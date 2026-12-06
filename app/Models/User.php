@@ -105,6 +105,14 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * @return HasMany<ImportLayout, $this>
+     */
+    public function importLayouts(): HasMany
+    {
+        return $this->hasMany(ImportLayout::class);
+    }
+
+    /**
      * Get the user's initials
      */
     public function initials(): string

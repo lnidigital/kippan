@@ -1,0 +1,358 @@
+<?php
+
+use App\Actions\Tallora\ImportTransactions;
+use App\Livewire\LedgerComponent;
+use App\Tallora\Import\CsvFile;
+use App\Tallora\Import\Layout;
+use App\Tallora\Import\Review;
+use App\Tallora\Format;
+use Flux\Flux;
+use Livewire\Attributes\Title;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+/**
+ * Imports a bank's CSV export into one account.
+ *
+ * 1. Choose the account and the file.
+ * 2. Confirm which column is which. Skipped when this bank's layout was
+ *    saved by an earlier import.
+ * 3. Review every row, with a suggested category, before anything is written.
+ */
+new #[Title('Import')] class extends LedgerComponent {
+    use WithFileUploads;
+
+    /** upload, layout or review. */
+    public string $step = 'upload';
+
+    public ?string $accountId = null;
+
+    /** @var TemporaryUploadedFile|null */
+    public $file = null;
+
+    /** The layout being confirmed, as {@see Layout::toArray()}. */
+    public array $layout = [];
+
+    /** Whether the layout came from an earlier import of this bank's file. */
+    public bool $savedLayout = false;
+
+    /** @var list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, status: string, reason: string}> */
+    public array $rows = [];
+
+    public bool $showImported = false;
+
+    public function mount(): void
+    {
+        // A card is the account people most often import, so it is offered first.
+        $live = $this->ledger->liveAccounts();
+        $card = collect($live)->first(fn ($a) => $a->kind === \App\Enums\AccountKind::Card);
+        $this->accountId = ($card ?? $live[0] ?? null)?->id;
+    }
+
+    public function updatedFile(): void
+    {
+        $this->resetErrorBag();
+        $this->validate([
+            'accountId' => ['required', 'string'],
+            'file' => ['required', 'file', 'max:5120'],
+        ], ['accountId.required' => __('Choose the account this file is for.')]);
+
+        if ($this->ledger->account($this->accountId) === null) {
+            $this->addError('accountId', __('Choose the account this file is for.'));
+
+            return;
+        }
+
+        $csv = $this->csv();
+
+        if ($csv->rows === []) {
+            $this->addError('file', __('That file has no rows to import. Download a CSV of your account activity from your bank and choose it here.'));
+
+            return;
+        }
+
+        $saved = $this->user()->importLayouts()->where('signature', $csv->signature())->first();
+        $this->savedLayout = $saved !== null;
+        $this->layout = $saved !== null ? Layout::fromArray($saved->layout + ['name' => $saved->name])->toArray() : Layout::detect($csv)->toArray();
+
+        $saved !== null ? $this->review() : $this->step = 'layout';
+    }
+
+    /**
+     * Reads every row with the confirmed layout, and moves to the review.
+     */
+    public function review(): void
+    {
+        $layout = Layout::fromArray($this->layout);
+        $this->layout = $layout->toArray();
+        $this->rows = (new Review($this->ledger, (string) $this->accountId))->rows($this->csv(), $layout);
+        $this->showImported = false;
+        $this->step = 'review';
+    }
+
+    public function editLayout(): void
+    {
+        $this->step = 'layout';
+    }
+
+    public function updatedRows(mixed $value, string $key): void
+    {
+        // A category from the other side of the ledger would be silently wrong.
+        if (preg_match('/^(\d+)\.kind$/', $key, $m)) {
+            $row = &$this->rows[(int) $m[1]];
+            $row['categoryId'] = in_array($row['kind'], ['expense', 'income'], true)
+                ? (new Review($this->ledger, (string) $this->accountId))->suggest($row['description'], $row['bankCategory'], $row['kind'])
+                : $row['categoryId'];
+        }
+    }
+
+    public function import(): void
+    {
+        $csv = $this->csv();
+        $count = (new ImportTransactions)->handle($this->user(), (string) $this->accountId, $this->rows, $csv->signature(), Layout::fromArray($this->layout));
+
+        $account = $this->ledger->account($this->accountId)?->name ?? '';
+        $this->reset('file', 'rows', 'layout', 'savedLayout', 'showImported');
+        $this->step = 'upload';
+
+        Flux::toast(variant: 'success', text: __(':count imported into :account.', ['count' => Format::plural($count, 'entry', 'entries'), 'account' => $account]));
+        $this->ledgerChanged();
+    }
+
+    public function startOver(): void
+    {
+        $this->reset('file', 'rows', 'layout', 'savedLayout', 'showImported');
+        $this->resetErrorBag();
+        $this->step = 'upload';
+    }
+
+    /**
+     * The first rows read with the layout as it stands, so a wrong column shows at once.
+     *
+     * @return list<array{date: string, cents: int, description: string, bankCategory: ?string}|string>
+     */
+    public function sample(): array
+    {
+        $layout = Layout::fromArray($this->layout);
+
+        return array_map(fn ($row) => $layout->read($row), array_slice($this->csv()->rows, 0, 6));
+    }
+
+    public function csv(): CsvFile
+    {
+        return CsvFile::parse((string) $this->file?->get());
+    }
+}; ?>
+
+@php
+    $ledger = $this->ledger;
+    $symbol = $this->symbol();
+    $account = $ledger->account($accountId);
+    $columns = $step === 'upload' ? [] : $this->csv()->header;
+    $spendCategories = array_values(array_filter($ledger->categories(), fn ($c) => ! $c->isIncome));
+    $incomeCategories = array_values(array_filter($ledger->categories(), fn ($c) => $c->isIncome));
+    $kept = array_values(array_filter($rows, fn ($r) => in_array($r['kind'], ['expense', 'income'], true)));
+    $counts = array_count_values(array_column($rows, 'status'));
+@endphp
+
+<section class="w-full">
+    @include('partials.settings-heading')
+
+    <x-pages::settings.layout :heading="__('Import')" :subheading="__('Bring in a CSV of your account activity from your bank. You choose which rows to keep before anything is added, and an overlapping file never adds the same row twice.')" :wide="true">
+        <div class="my-6 space-y-6">
+            @if ($step === 'upload')
+                <div class="max-w-lg space-y-5">
+                    <flux:select wire:model="accountId" :label="__('Account')" data-test="import-account">
+                        @foreach ($ledger->liveAccounts() as $option)
+                            <flux:select.option :value="$option->id">{{ $option->name }} ({{ Format::accountKind($option->kind) }})</flux:select.option>
+                        @endforeach
+                    </flux:select>
+
+                    <flux:input type="file" wire:model="file" accept=".csv,text/csv" :label="__('Bank file (CSV)')" data-test="import-file" />
+
+                    <flux:text class="text-sm">
+                        {{ __('On your bank’s website, open the account’s activity, choose Download or Export, and pick CSV (sometimes called Spreadsheet or Excel). Chase, American Express, Capital One, Citi, Discover, Bank of America and Wells Fargo files are recognized; any other bank’s file works too, after you confirm its columns once.') }}
+                    </flux:text>
+                </div>
+            @elseif ($step === 'layout')
+                <div class="space-y-5" data-test="import-layout">
+                    <flux:callout icon="table-cells">
+                        <flux:callout.heading>{{ $layout['name'] !== '' ? __('This looks like a :bank file', ['bank' => $layout['name']]) : __('Tell Kippan how this file is laid out') }}</flux:callout.heading>
+                        <flux:callout.text>{{ __('Check each column below against the preview. Kippan remembers it, so the next file from this bank goes straight to the review.') }}</flux:callout.text>
+                    </flux:callout>
+
+                    <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
+                        <flux:input wire:model.live.debounce.500ms="layout.name" :label="__('Bank')" :placeholder="__('e.g. Chase credit card')" />
+
+                        <flux:select wire:model.live="layout.dateColumn" :label="__('Date column')" data-test="layout-date">
+                            @foreach ($columns as $i => $name)
+                                <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+
+                        <flux:select wire:model.live="layout.dateFormat" :label="__('Date format')" data-test="layout-date-format">
+                            @foreach (Layout::DATE_FORMATS as $format => $example)
+                                <flux:select.option :value="$format">{{ $example }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+
+                        <flux:select wire:model.live="layout.descriptionColumn" :label="__('Description column')" data-test="layout-description">
+                            @foreach ($columns as $i => $name)
+                                <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+
+                        <flux:select wire:model.live="layout.categoryColumn" :label="__('Bank’s category column')" data-test="layout-category">
+                            <flux:select.option value="">{{ __('None') }}</flux:select.option>
+                            @foreach ($columns as $i => $name)
+                                <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+
+                        <flux:select wire:model.live="layout.amountMode" :label="__('Amounts are in')" data-test="layout-amount-mode">
+                            <flux:select.option value="single">{{ __('One column') }}</flux:select.option>
+                            <flux:select.option value="split">{{ __('Two columns: out and in') }}</flux:select.option>
+                        </flux:select>
+
+                        @if (($layout['amountMode'] ?? 'single') === 'split')
+                            <flux:select wire:model.live="layout.debitColumn" :label="__('Money out column')" data-test="layout-debit">
+                                <flux:select.option value="">{{ __('None') }}</flux:select.option>
+                                @foreach ($columns as $i => $name)
+                                    <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:select wire:model.live="layout.creditColumn" :label="__('Money in column')" data-test="layout-credit">
+                                <flux:select.option value="">{{ __('None') }}</flux:select.option>
+                                @foreach ($columns as $i => $name)
+                                    <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                        @else
+                            <flux:select wire:model.live="layout.amountColumn" :label="__('Amount column')" data-test="layout-amount">
+                                @foreach ($columns as $i => $name)
+                                    <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:select wire:model.live="layout.spending" :label="__('Purchases are written as')" data-test="layout-spending">
+                                <flux:select.option value="negative">{{ __('Negative, e.g. -12.50') }}</flux:select.option>
+                                <flux:select.option value="positive">{{ __('Positive, e.g. 12.50') }}</flux:select.option>
+                            </flux:select>
+                        @endif
+                    </div>
+
+                    <div>
+                        <flux:heading size="sm" class="mb-2">{{ __('How the first rows read') }}</flux:heading>
+                        <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700" data-test="layout-sample">
+                            @foreach ($this->sample() as $read)
+                                @if (is_string($read))
+                                    <div class="py-2 text-sm text-[#9B2C1E] dark:text-[#F0A093]">{{ $read }}</div>
+                                @else
+                                    <x-ledger.row :title="$read['description']" :subtitle="Format::dayDate(\App\Tallora\Day::parse($read['date'])).($read['bankCategory'] ? ' · '.$read['bankCategory'] : '')" :cents="$read['cents']" :symbol="$symbol" class="py-2" />
+                                @endif
+                            @endforeach
+                        </flux:card>
+                        <flux:text class="mt-2 text-xs">{{ __('Purchases should show in red with a minus sign, and payments or refunds in green.') }}</flux:text>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <flux:button variant="ghost" wire:click="startOver">{{ __('Start over') }}</flux:button>
+                        <flux:spacer />
+                        <flux:button variant="primary" wire:click="review" data-test="layout-continue">{{ __('Continue to review') }}</flux:button>
+                    </div>
+                </div>
+            @else
+                <div class="space-y-4" data-test="import-review">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                        <flux:text>
+                            {{ __(':file into :account', ['file' => $file?->getClientOriginalName() ?? __('Bank file'), 'account' => $account?->name ?? '']) }}
+                            @if ($savedLayout)
+                                · {{ __('read as :bank', ['bank' => $layout['name'] ?: __('your saved layout')]) }}
+                            @endif
+                            · <flux:link wire:click="editLayout" class="cursor-pointer text-sm">{{ __('Change columns') }}</flux:link>
+                        </flux:text>
+                        <flux:text class="text-sm" data-test="import-summary">
+                            {{ __(':count to import', ['count' => Format::plural(count($kept), 'entry', 'entries')]) }}
+                            @if (($counts['imported'] ?? 0) > 0)
+                                · {{ __(':n imported before', ['n' => $counts['imported']]) }}
+                            @endif
+                            @if (($counts['duplicate'] ?? 0) > 0)
+                                · {{ __(':n look like entries you made', ['n' => $counts['duplicate']]) }}
+                            @endif
+                            @if (($counts['error'] ?? 0) > 0)
+                                · {{ __(':n could not be read', ['n' => $counts['error']]) }}
+                            @endif
+                        </flux:text>
+                    </div>
+
+                    <flux:error name="rows" />
+
+                    <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-700">
+                        <table class="w-full text-sm">
+                            <thead class="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+                                <tr>
+                                    <th class="px-3 py-2 font-medium">{{ __('Date') }}</th>
+                                    <th class="px-3 py-2 font-medium">{{ __('Description') }}</th>
+                                    <th class="px-3 py-2 text-right font-medium">{{ __('Amount') }}</th>
+                                    <th class="px-3 py-2 font-medium">{{ __('Keep as') }}</th>
+                                    <th class="px-3 py-2 font-medium">{{ __('Category') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-700">
+                                @foreach ($rows as $i => $row)
+                                    @continue($row['status'] === 'imported' && ! $showImported)
+                                    <tr wire:key="row-{{ $row['line'] }}" @class(['opacity-50' => $row['kind'] === 'skip']) data-test="import-row" data-status="{{ $row['status'] }}">
+                                        <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $row['date'] !== '' ? Format::shortDate(\App\Tallora\Day::parse($row['date'])) : '—' }}</td>
+                                        <td class="px-3 py-2">
+                                            <div class="max-w-xs truncate" title="{{ $row['description'] }}">{{ $row['description'] }}</div>
+                                            @if ($row['reason'] !== '')
+                                                <div @class(['text-xs', 'text-[#9B2C1E] dark:text-[#F0A093]' => $row['status'] === 'error', 'text-zinc-500 dark:text-zinc-400' => $row['status'] !== 'error'])>{{ $row['reason'] }}</div>
+                                            @elseif ($row['bankCategory'])
+                                                <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Bank: :category', ['category' => $row['bankCategory']]) }}</div>
+                                            @endif
+                                        </td>
+                                        <td @class(['whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums', 'text-[#B0483B] dark:text-[#E08A7C]' => $row['cents'] < 0, 'text-[#2E8C7A] dark:text-[#6FC7B2]' => $row['cents'] > 0])>
+                                            {{ $row['status'] === 'error' ? '' : Format::money($row['cents'], $symbol, true) }}
+                                        </td>
+                                        <td class="px-3 py-2">
+                                            @if ($row['status'] !== 'error')
+                                                <select wire:model.live="rows.{{ $i }}.kind" class="rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-600 dark:bg-zinc-800" data-test="row-kind">
+                                                    <option value="expense">{{ __('Spent') }}</option>
+                                                    <option value="income">{{ __('Received') }}</option>
+                                                    <option value="skip">{{ __('Skip') }}</option>
+                                                </select>
+                                            @endif
+                                        </td>
+                                        <td class="px-3 py-2">
+                                            @if (in_array($row['kind'], ['expense', 'income'], true))
+                                                <select wire:model="rows.{{ $i }}.categoryId" class="max-w-44 rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-600 dark:bg-zinc-800" data-test="row-category">
+                                                    <option value="">{{ __('Uncategorized') }}</option>
+                                                    @foreach ($row['kind'] === 'income' ? $incomeCategories : $spendCategories as $category)
+                                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (($counts['imported'] ?? 0) > 0)
+                        <flux:button size="sm" variant="ghost" wire:click="$toggle('showImported')">
+                            {{ $showImported ? __('Hide rows imported before') : __('Show :n rows imported before', ['n' => $counts['imported']]) }}
+                        </flux:button>
+                    @endif
+
+                    <div class="flex gap-2">
+                        <flux:button variant="ghost" wire:click="startOver">{{ __('Start over') }}</flux:button>
+                        <flux:spacer />
+                        <flux:button variant="primary" wire:click="import" :disabled="$kept === []" data-test="import-confirm">
+                            {{ __('Import :count', ['count' => Format::plural(count($kept), 'entry', 'entries')]) }}
+                        </flux:button>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </x-pages::settings.layout>
+</section>

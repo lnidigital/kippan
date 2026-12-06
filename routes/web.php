@@ -20,6 +20,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/categories', 'pages::settings.categories')->name('ledger.categories');
     Route::livewire('settings/recurring', 'pages::settings.recurring')->name('ledger.bills');
     Route::livewire('settings/ledger', 'pages::settings.ledger')->name('ledger.settings');
+    Route::livewire('settings/import', 'pages::settings.import')->name('ledger.import');
     Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');

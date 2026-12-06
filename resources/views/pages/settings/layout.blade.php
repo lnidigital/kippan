@@ -6,6 +6,7 @@
                 <flux:navlist.item :href="route('ledger.categories')" :current="request()->routeIs('ledger.categories')" wire:navigate data-test="nav-categories">{{ __('Categories') }}</flux:navlist.item>
                 <flux:navlist.item :href="route('ledger.bills')" :current="request()->routeIs('ledger.bills')" wire:navigate data-test="nav-recurring">{{ __('Recurring') }}</flux:navlist.item>
                 <flux:navlist.item :href="route('ledger.settings')" :current="request()->routeIs('ledger.settings')" wire:navigate data-test="nav-ledger-settings">{{ __('Period & currency') }}</flux:navlist.item>
+                <flux:navlist.item :href="route('ledger.import')" :current="request()->routeIs('ledger.import')" wire:navigate data-test="nav-import">{{ __('Import') }}</flux:navlist.item>
                 <flux:navlist.item :href="route('ledger.data')" :current="request()->routeIs('ledger.data')" wire:navigate data-test="nav-data">{{ __('Backup & data') }}</flux:navlist.item>
             </flux:navlist.group>
             <flux:navlist.group :heading="__('You')" class="mt-4">
