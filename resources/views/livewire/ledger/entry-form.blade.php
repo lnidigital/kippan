@@ -3,6 +3,8 @@
 use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\DeleteTransfer;
 use App\Actions\Tallora\SaveTransfer;
+use App\Actions\Tallora\UpsertBillRule;
+use App\Enums\Cadence;
 use App\Actions\Tallora\UpsertTransaction;
 use App\Enums\TransactionKind;
 use App\Models\User;
@@ -16,6 +18,7 @@ use App\Tallora\Today;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -46,6 +49,12 @@ new class extends Component {
     public ?string $categoryId = null;
     public string $note = '';
 
+    /** Also save a recurring rule, so Kippan expects this again. */
+    public bool $repeats = false;
+
+    /** weekly, monthly or yearly. */
+    public string $cadence = 'monthly';
+
     #[Computed]
     public function ledger(): Ledger
     {
@@ -57,7 +66,7 @@ new class extends Component {
     {
         unset($this->ledger);
         $this->resetErrorBag();
-        $this->reset('editingId', 'transferId', 'amount', 'note', 'toAccountId');
+        $this->reset('editingId', 'transferId', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
 
         $ledger = $this->ledger;
         $existing = $id === null ? null : $this->find($id);
@@ -155,13 +164,80 @@ new class extends Component {
                     'categoryId.required' => __('Pick a category.'),
                 ])->validate();
 
-                (new UpsertTransaction)->handle($user, $this->editingId ?? ClientId::next('txn'), $input);
+                $rule = $this->repeats ? $this->ruleInput($input) : null;
+
+                if ($rule !== null) {
+                    Validator::make($rule, UpsertBillRule::rules($user, $rule))->validate();
+                }
+
+                DB::transaction(function () use ($user, $input, $rule) {
+                    (new UpsertTransaction)->handle($user, $this->editingId ?? ClientId::next('txn'), $input);
+
+                    if ($rule !== null) {
+                        (new UpsertBillRule)->handle($user, ClientId::next('bill'), $rule);
+                    }
+                });
+
+                if ($rule !== null) {
+                    $this->finish(__(':entry It repeats :when; Kippan will set the money aside for it.', [
+                        'entry' => $this->editingId === null ? __('Entry added.') : __('Entry saved.'),
+                        'when' => mb_strtolower($this->repeatDescription()),
+                    ]));
+
+                    return;
+                }
             }
         } catch (ValidationException $e) {
             throw ValidationException::withMessages($this->fieldErrors($e->errors()));
         }
 
         $this->finish($this->editingId === null ? __('Entry added.') : __('Entry saved.'));
+    }
+
+    /**
+     * "Every Monday", "Monthly on the 4th", "Every 4 December": how the entry
+     * would repeat, read off its date.
+     */
+    public function repeatDescription(): string
+    {
+        try {
+            $date = Day::parse($this->date);
+        } catch (\Throwable) {
+            $date = $this->ledger->today;
+        }
+
+        return match (Cadence::tryFrom($this->cadence) ?? Cadence::Monthly) {
+            Cadence::Weekly => __('Every :day', ['day' => $date->format('l')]),
+            Cadence::Monthly => __('Monthly on the :day', ['day' => $date->format('jS')]),
+            Cadence::Yearly => __('Every :date', ['date' => $date->format('j F')]),
+        };
+    }
+
+    /**
+     * The recurring rule for an entry, starting the day after it so this one
+     * is not expected again.
+     *
+     * @param  array<string, mixed>  $entry  The validated entry.
+     * @return array<string, mixed>
+     */
+    private function ruleInput(array $entry): array
+    {
+        $date = Day::parse((string) $entry['date']);
+        $cadence = Cadence::tryFrom($this->cadence) ?? Cadence::Monthly;
+        $note = (string) $entry['note'];
+
+        return [
+            'name' => $note !== '' ? $note : $this->ledger->categoryName((string) $entry['categoryId']),
+            'amountCents' => $entry['amountCents'],
+            'accountId' => $entry['accountId'],
+            'categoryId' => $entry['categoryId'],
+            'cadence' => $cadence->value,
+            'anchorDay' => $cadence === Cadence::Weekly ? Day::weekday($date) : Day::day($date),
+            'anchorMonth' => Day::month($date),
+            'startsOn' => Day::encode(Day::plus($date, 1)),
+            'endsOn' => null,
+            'paused' => false,
+        ];
     }
 
     public function delete(): void
@@ -374,7 +450,7 @@ new class extends Component {
 
                 <div class="grid grid-cols-2 gap-4">
                     <flux:input wire:model="amount" :label="__('Amount').' ('.$symbol.')'" inputmode="decimal" placeholder="0.00" autofocus data-test="entry-amount" />
-                    <flux:input wire:model="date" type="date" :label="__('Date')" data-test="entry-date" />
+                    <flux:input wire:model.live="date" type="date" :label="__('Date')" data-test="entry-date" />
                 </div>
 
                 <div @class(['grid gap-4', 'grid-cols-2' => $isTransfer])>
@@ -405,6 +481,24 @@ new class extends Component {
                 @endunless
 
                 <flux:input wire:model="note" :label="__('Note')" :placeholder="__('Optional')" data-test="entry-note" />
+
+                @unless ($isTransfer)
+                    <div class="space-y-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                        <flux:switch wire:model.live="repeats" :label="__('Repeats')" :description="__('Rent, a subscription, your pay: Kippan expects it again and sets the money aside. You still enter or import each one when it happens.')" data-test="entry-repeats" />
+
+                        @if ($repeats)
+                            <flux:radio.group wire:model.live="cadence" variant="segmented" size="sm" data-test="entry-cadence">
+                                <flux:radio value="weekly" :label="__('Weekly')" />
+                                <flux:radio value="monthly" :label="__('Monthly')" />
+                                <flux:radio value="yearly" :label="__('Yearly')" />
+                            </flux:radio.group>
+                            <flux:text class="text-sm" data-test="entry-repeat-summary">
+                                {{ $this->repeatDescription() }}, {{ __('from the date above.') }}
+                                {{ __('Change or stop it any time on') }} <flux:link :href="route('ledger.bills')" wire:navigate>{{ __('Recurring') }}</flux:link>.
+                            </flux:text>
+                        @endif
+                    </div>
+                @endunless
 
                 <div class="flex items-center gap-2">
                     @if ($editingId)
