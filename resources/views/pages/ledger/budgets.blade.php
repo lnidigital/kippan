@@ -23,6 +23,13 @@ new #[Title('Budgets')] class extends LedgerComponent {
 
     public bool $rollover = false;
 
+    /** Saving towards something instead of spending each period. */
+    public bool $isGoal = false;
+
+    public string $target = '';
+
+    public string $targetDate = '';
+
     public function openEnvelope(string $id): void
     {
         $envelope = collect($this->ledger->envelopes())->firstWhere('id', $id);
@@ -36,17 +43,23 @@ new #[Title('Budgets')] class extends LedgerComponent {
         $this->newCategoryId = null;
         $this->allowance = Format::decimal($envelope->budgetCents);
         $this->rollover = $envelope->rollover;
+        $this->isGoal = $envelope->isGoal();
+        $this->target = $envelope->targetCents !== null ? Format::decimal($envelope->targetCents) : '';
+        $this->targetDate = $envelope->targetDate?->format('Y-m-d') ?? '';
 
         Flux::modal('envelope')->show();
     }
 
-    public function newEnvelope(string $categoryId): void
+    public function newEnvelope(string $categoryId, bool $goal = false): void
     {
         $this->resetErrorBag();
         $this->envelopeId = null;
         $this->newCategoryId = $categoryId;
         $this->allowance = '';
         $this->rollover = false;
+        $this->isGoal = $goal;
+        $this->target = '';
+        $this->targetDate = '';
 
         Flux::modal('envelope')->show();
     }
@@ -60,9 +73,17 @@ new #[Title('Budgets')] class extends LedgerComponent {
         $input = $this->validateFor([
             'categoryId' => $existing?->categoryId ?? $this->newCategoryId,
             'budgetCents' => $cents,
-            'rollover' => $this->rollover,
-        ], UpsertEnvelope::rules($user), ['budgetCents' => 'allowance'], [
+            // A goal's money stays put until it is spent, so carrying forward is built in.
+            'rollover' => $this->isGoal ? false : $this->rollover,
+            'targetCents' => $this->isGoal ? Format::parseCents($this->target, $this->symbol()) : null,
+            'targetDate' => $this->isGoal && $this->targetDate !== '' ? $this->targetDate : null,
+        ], array_merge(UpsertEnvelope::rules($user), $this->isGoal ? [
+            'targetCents' => ['required', ...array_slice(UpsertEnvelope::rules($user)['targetCents'], 2)],
+            'targetDate' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->ledger->today->format('Y-m-d')],
+        ] : []), ['budgetCents' => 'allowance', 'targetCents' => 'target'], [
             'budgetCents.required' => __('Enter an allowance, like 200 or 45.50.'),
+            'targetCents.required' => __('Enter the amount you are saving towards, like 3000.'),
+            'targetDate.after_or_equal' => __('Pick a date from today on, or leave it empty.'),
         ]);
 
         try {
@@ -72,7 +93,10 @@ new #[Title('Budgets')] class extends LedgerComponent {
         }
 
         Flux::modal('envelope')->close();
-        Flux::toast(variant: 'success', text: $existing ? __('Envelope saved.') : __('Envelope added.'));
+        Flux::toast(variant: 'success', text: match (true) {
+            $this->isGoal => $existing ? __('Goal saved.') : __('Goal added.'),
+            default => $existing ? __('Envelope saved.') : __('Envelope added.'),
+        });
         $this->ledgerChanged();
     }
 
@@ -99,8 +123,23 @@ new #[Title('Budgets')] class extends LedgerComponent {
     $unbudgeted = array_values(array_filter($ledger->categories(), fn ($c) => ! $c->isIncome && ! in_array($c->id, $taken, true)));
     $available = array_sum(array_map(fn ($s) => $s->availableCents(), $states));
     $spent = array_sum(array_map(fn ($s) => $s->spentCents, $states));
+    $goals = $ledger->goalStates();
     $open = $envelopeId === null ? null : collect($states)->firstWhere(fn ($s) => $s->envelope->id === $envelopeId);
-    $openCategoryId = $open?->envelope->categoryId ?? $newCategoryId;
+    $openGoal = $envelopeId === null ? null : collect($goals)->firstWhere(fn ($g) => $g->envelope->id === $envelopeId);
+    $openCategoryId = ($open ?? $openGoal)?->envelope->categoryId ?? $newCategoryId;
+    $editing = $open !== null || $openGoal !== null;
+    // When a goal reaches its target at the current allowance: the end of that period.
+    $reachedBy = function ($goal) use ($period) {
+        if ($goal->periodsToTarget === null) {
+            return null;
+        }
+        $p = $period;
+        for ($i = 0; $i < $goal->periodsToTarget; $i++) {
+            $p = $p->next();
+        }
+
+        return $p->end;
+    };
 @endphp
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -167,10 +206,66 @@ new #[Title('Budgets')] class extends LedgerComponent {
         </div>
     @endif
 
+    @if ($goals !== [])
+        <section data-test="goals">
+            <flux:heading size="lg" class="mb-1">{{ __('Goals') }}</flux:heading>
+            <flux:text class="mb-3 text-sm">{{ __('Set aside each period for something later. Goal money is not counted in what is safe to spend today, and spending from a goal’s category comes out of the goal.') }}</flux:text>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($goals as $goal)
+                    @php
+                        $category = $ledger->category($goal->envelope->categoryId);
+                        $by = $reachedBy($goal);
+                    @endphp
+                    <button type="button" wire:click="openEnvelope({{ \Illuminate\Support\Js::from($goal->envelope->id) }})" wire:key="goal-{{ $goal->envelope->id }}" class="text-left" data-test="goal">
+                        <flux:card class="h-full space-y-3 transition hover:border-zinc-400 dark:hover:border-zinc-500">
+                            <div class="flex items-center gap-2">
+                                <span class="size-2.5 rounded-full" style="background: {{ Format::hue($category?->hueIndex) }}"></span>
+                                <span class="flex-1 truncate font-medium">{{ $category?->name ?? __('Uncategorized') }}</span>
+                                @if ($goal->isReached())
+                                    <flux:badge size="sm" color="green">{{ __('Reached') }}</flux:badge>
+                                @elseif ($goal->isOnPace() === true)
+                                    <flux:badge size="sm" color="green">{{ __('On pace') }}</flux:badge>
+                                @elseif ($goal->isOnPace() === false)
+                                    <flux:badge size="sm" color="amber">{{ __('Behind') }}</flux:badge>
+                                @endif
+                            </div>
+
+                            <div>
+                                <div class="text-2xl font-bold tabular-nums" data-test="goal-balance">{{ Format::money($goal->balanceCents(), $symbol) }}</div>
+                                <div class="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                                    {{ __('of :target', ['target' => Format::money($goal->targetCents(), $symbol)]) }}
+                                    @if ($goal->envelope->targetDate)
+                                        · {{ __('by :date', ['date' => $goal->envelope->targetDate->format('j M Y')]) }}
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-700">
+                                <div class="h-full rounded-full" style="width: {{ round($goal->progress() * 100) }}%; background: {{ Format::hue($category?->hueIndex) }}"></div>
+                            </div>
+
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400" data-test="goal-pace">
+                                @if ($goal->isReached())
+                                    {{ __('Target reached.') }}
+                                @elseif ($goal->isOnPace() === false)
+                                    {{ __('Needs :amount a period from next period to get there on time.', ['amount' => Format::money($goal->neededPerPeriodCents(), $symbol)]) }}
+                                @elseif ($by)
+                                    {{ __(':amount a period · reached by :date', ['amount' => Format::money($goal->envelope->budgetCents, $symbol), 'date' => $by->format('M Y')]) }}
+                                @else
+                                    {{ __('Nothing set aside per period yet.') }}
+                                @endif
+                            </div>
+                        </flux:card>
+                    </button>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     @if ($unbudgeted !== [])
         <section data-test="unbudgeted">
             <flux:heading class="mb-1">{{ __('No budget yet') }}</flux:heading>
-            <flux:text class="mb-3 text-sm">{{ __('Spending in these still shows in Activity, but it is not counted in what is safe to spend.') }}</flux:text>
+            <flux:text class="mb-3 text-sm">{{ __('Spending in these still shows in Activity, but it is not counted in what is safe to spend. To save for something, like a trip, add a category for it and choose it here, then turn on “Save towards a goal”.') }}</flux:text>
             <div class="flex flex-wrap gap-2">
                 @foreach ($unbudgeted as $category)
                     <flux:button size="sm" icon="plus" wire:click="newEnvelope({{ \Illuminate\Support\Js::from($category->id) }})" wire:key="unbudgeted-{{ $category->id }}" data-test="add-envelope">
@@ -194,6 +289,23 @@ new #[Title('Budgets')] class extends LedgerComponent {
                 <flux:heading size="lg">{{ $ledger->categoryName($openCategoryId) }}</flux:heading>
             </div>
 
+            @if ($openGoal)
+                <div class="grid grid-cols-3 gap-3 text-sm" data-test="goal-figures">
+                    <div>
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Set aside') }}</div>
+                        <div class="font-semibold tabular-nums">{{ Format::money($openGoal->savedCents, $symbol) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Spent from it') }}</div>
+                        <div class="font-semibold tabular-nums">{{ Format::money($openGoal->spentCents, $symbol) }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Still to go') }}</div>
+                        <div class="font-semibold tabular-nums">{{ Format::money($openGoal->remainingCents(), $symbol) }}</div>
+                    </div>
+                </div>
+            @endif
+
             @if ($open)
                 <div class="grid grid-cols-3 gap-3 text-sm">
                     <div>
@@ -211,9 +323,24 @@ new #[Title('Budgets')] class extends LedgerComponent {
                 </div>
             @endif
 
-            <flux:input wire:model="allowance" :label="__('Allowance per period').' ('.$symbol.')'" inputmode="decimal" placeholder="0.00" data-test="envelope-allowance" />
+            <flux:switch wire:model.live="isGoal" :label="__('Save towards a goal')" :description="__('Set money aside each period for something later. It is kept out of what is safe to spend today.')" data-test="envelope-goal" />
 
-            <flux:switch wire:model="rollover" :label="__('Carry the remainder forward')" :description="__('What is left at the end of the period is added to the next one, and an overspend is taken from it.')" data-test="envelope-rollover" />
+            @if ($isGoal)
+                <div class="grid grid-cols-2 gap-4">
+                    <flux:input wire:model="target" :label="__('Target').' ('.$symbol.')'" inputmode="decimal" placeholder="3000.00" data-test="goal-target" />
+                    <flux:input type="date" wire:model="targetDate" :label="__('By (optional)')" data-test="goal-date" />
+                </div>
+            @endif
+
+            <flux:input wire:model="allowance" :label="($isGoal ? __('Set aside per period') : __('Allowance per period')).' ('.$symbol.')'" inputmode="decimal" placeholder="0.00" data-test="envelope-allowance" />
+
+            @if ($openGoal && $openGoal->neededPerPeriodCents() !== null && ! $openGoal->isReached())
+                <flux:text class="-mt-3 text-xs">{{ __('To reach it by the date: :amount a period from next period.', ['amount' => Format::money($openGoal->neededPerPeriodCents(), $symbol)]) }}</flux:text>
+            @endif
+
+            @unless ($isGoal)
+                <flux:switch wire:model="rollover" :label="__('Carry the remainder forward')" :description="__('What is left at the end of the period is added to the next one, and an overspend is taken from it.')" data-test="envelope-rollover" />
+            @endunless
 
             @if ($open)
                 @php($entries = $ledger->txnsIn($period, $open->envelope->categoryId))
@@ -237,7 +364,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
             @endif
 
             <div class="flex items-center gap-2">
-                @if ($open)
+                @if ($editing)
                     <flux:button variant="ghost" icon="trash" wire:click="remove" wire:confirm="{{ __('Remove this envelope? Its entries stay in Activity.') }}" data-test="envelope-remove">
                         {{ __('Remove') }}
                     </flux:button>
@@ -246,7 +373,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
                 <flux:modal.close>
                     <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" data-test="envelope-save">{{ $open ? __('Save') : __('Add envelope') }}</flux:button>
+                <flux:button type="submit" variant="primary" data-test="envelope-save">{{ $editing ? __('Save') : ($isGoal ? __('Add goal') : __('Add envelope')) }}</flux:button>
             </div>
         </form>
     </flux:modal>

@@ -17,10 +17,13 @@ use Illuminate\Support\Carbon;
  * @property int $category_id
  * @property int $budget_cents
  * @property bool $rollover
+ * @property int|null $target_cents
+ * @property Carbon|null $target_date
+ * @property Carbon|null $starts_on
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['client_id', 'category_id', 'budget_cents', 'rollover'])]
+#[Fillable(['client_id', 'category_id', 'budget_cents', 'rollover', 'target_cents', 'target_date', 'starts_on'])]
 class Envelope extends Model
 {
     /**
@@ -31,6 +34,9 @@ class Envelope extends Model
         return [
             'budget_cents' => 'integer',
             'rollover' => 'boolean',
+            'target_cents' => 'integer',
+            'target_date' => 'date',
+            'starts_on' => 'date',
         ];
     }
 

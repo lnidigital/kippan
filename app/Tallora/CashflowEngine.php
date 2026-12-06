@@ -10,6 +10,7 @@ use App\Tallora\Data\Envelope;
 use App\Tallora\Data\Txn;
 use App\Tallora\Results\BillOccurrence;
 use App\Tallora\Results\EnvelopeState;
+use App\Tallora\Results\GoalState;
 use App\Tallora\Results\LadderPoint;
 use App\Tallora\Results\LadderSeries;
 use App\Tallora\Results\SafeToSpend;
@@ -34,6 +35,9 @@ final class CashflowEngine
      * How many periods back a rollover chain is followed.
      */
     public const ROLLOVER_LOOKBACK = 12;
+
+    /** How far back a goal counts, in periods: a guard against a corrupt start date. */
+    public const GOAL_PERIOD_LIMIT = 600;
 
     // ── Recurring rules → dates ─────────────────────────────────────────────
 
@@ -215,11 +219,68 @@ final class CashflowEngine
         return new EnvelopeState($envelope, $envelope->budgetCents, $carry, $spent);
     }
 
+    // ── Goals ───────────────────────────────────────────────────────────────
+
+    /**
+     * A goal as of $period: its allowance for every period from the one it
+     * started in up to $period, less everything spent from its category since.
+     * Spending after $period ends is not counted.
+     *
+     * @param  iterable<Txn>  $txns
+     */
+    public function goalState(Envelope $envelope, BudgetPeriod $period, int $periodStartDay, iterable $txns): GoalState
+    {
+        $start = BudgetPeriod::containing($envelope->startsOn ?? $period->start, $periodStartDay);
+
+        $periods = 0;
+
+        for ($p = $start; $p->start <= $period->start && $periods < self::GOAL_PERIOD_LIMIT; $p = $p->next()) {
+            $periods++;
+        }
+
+        $spent = 0;
+
+        foreach ($txns as $t) {
+            if ($t->kind !== TransactionKind::Expense || $t->categoryId !== $envelope->categoryId) {
+                continue;
+            }
+
+            $day = Day::only($t->date);
+
+            if ($day < $start->start || $day > $period->end) {
+                continue;
+            }
+
+            $spent += abs($t->amountCents);
+        }
+
+        $saved = $envelope->budgetCents * $periods;
+        $remaining = ($envelope->targetCents ?? 0) - ($saved - $spent);
+        $toTarget = match (true) {
+            $remaining <= 0 => 0,
+            $envelope->budgetCents <= 0 => null,
+            default => intdiv($remaining + $envelope->budgetCents - 1, $envelope->budgetCents),
+        };
+
+        $toDate = null;
+
+        if ($envelope->targetDate !== null) {
+            $last = BudgetPeriod::containing($envelope->targetDate, $periodStartDay);
+            $toDate = 0;
+
+            for ($p = $period; $p->start < $last->start && $toDate < self::GOAL_PERIOD_LIMIT; $p = $p->next()) {
+                $toDate++;
+            }
+        }
+
+        return new GoalState($envelope, $periods, $saved, $spent, $toTarget, $toDate);
+    }
+
     // ── Safe to spend ───────────────────────────────────────────────────────
 
     /**
      * Today's allowance and the numbers behind it, or null when there is not
-     * a single envelope to budget from.
+     * a single envelope to budget from. Goals are left out: their money is for later.
      *
      * Committed means bills falling strictly after today: one due today is
      * left out so it is not subtracted twice on the day it is paid and entered.
@@ -237,6 +298,9 @@ final class CashflowEngine
     ): ?SafeToSpend {
         $envelopes = is_array($envelopes) ? $envelopes : iterator_to_array($envelopes, false);
         $txns = is_array($txns) ? $txns : iterator_to_array($txns, false);
+
+        // A goal's money is for later: neither available today nor reduced by what is spent from it.
+        $envelopes = array_values(array_filter($envelopes, fn (Envelope $e) => ! $e->isGoal()));
 
         if ($envelopes === []) {
             return null;

@@ -5469,6 +5469,7 @@
             "fill": 0.5771428571428572
           }
         ],
+        "goalStates": [],
         "balances": {
           "acc-cash": 2070,
           "acc-everyday": 142853,
@@ -8214,6 +8215,7 @@
             "fill": 0.7414285714285714
           }
         ],
+        "goalStates": [],
         "balances": {
           "acc-cash": 2070,
           "acc-everyday": 142853,
@@ -10968,6 +10970,7 @@
             "fill": 0.0
           }
         ],
+        "goalStates": [],
         "balances": {
           "acc-cash": 2070,
           "acc-everyday": 142853,
@@ -11522,6 +11525,18 @@
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true
+            },
+            {
+              "id": "cat-trip",
+              "name": "Trip",
+              "hueIndex": 4,
+              "isIncome": false
+            },
+            {
+              "id": "cat-car",
+              "name": "Car",
+              "hueIndex": 5,
+              "isIncome": false
             }
           ]
         },
@@ -11539,6 +11554,23 @@
               "categoryId": "cat-fun",
               "budgetCents": 10000,
               "rollover": true
+            },
+            {
+              "id": "env-trip",
+              "categoryId": "cat-trip",
+              "budgetCents": 20000,
+              "rollover": false,
+              "targetCents": 100000,
+              "targetDate": "2028-06-30",
+              "startsOn": "2027-11-10"
+            },
+            {
+              "id": "env-car",
+              "categoryId": "cat-car",
+              "budgetCents": 5000,
+              "rollover": false,
+              "targetCents": 5000,
+              "startsOn": "2028-02-01"
             }
           ]
         },
@@ -11735,6 +11767,33 @@
               "kind": "income",
               "categoryId": "cat-pay",
               "note": ""
+            },
+            {
+              "id": "txn-14",
+              "date": "2027-10-02",
+              "accountId": "acc-card",
+              "amountCents": -7000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-15",
+              "date": "2028-01-20",
+              "accountId": "acc-card",
+              "amountCents": -15000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-16",
+              "date": "2028-03-05",
+              "accountId": "acc-card",
+              "amountCents": -4000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": "future"
             }
           ]
         }
@@ -11768,14 +11827,18 @@
             "acc-card"
           ],
           "categories": [
+            "cat-car",
             "cat-food",
             "cat-fun",
             "cat-pay",
-            "cat-rent"
+            "cat-rent",
+            "cat-trip"
           ],
           "envelopes": [
+            "env-car",
             "env-food",
-            "env-fun"
+            "env-fun",
+            "env-trip"
           ],
           "bills": [
             "bill-gym",
@@ -11786,6 +11849,7 @@
             "bill-water"
           ],
           "txns": [
+            "txn-16",
             "txn-12",
             "txn-11",
             "txn-10",
@@ -11794,20 +11858,22 @@
             "txn-07",
             "txn-06",
             "txn-05",
+            "txn-15",
             "txn-04",
             "txn-03",
             "txn-13",
             "txn-02",
-            "txn-01"
+            "txn-01",
+            "txn-14"
           ]
         },
         "safeToSpend": {
-          "pool": 23000,
+          "pool": 43000,
           "spent": 15500,
           "committed": 127000,
           "daysRemaining": 3,
-          "left": -119500,
-          "perDay": -39834
+          "left": -99500,
+          "perDay": -33167
         },
         "envelopeStates": [
           {
@@ -11823,21 +11889,51 @@
           {
             "id": "env-fun",
             "budget": 10000,
-            "carried": -17000,
+            "carried": 3000,
             "spent": 2501,
-            "available": -7000,
-            "remaining": -9501,
-            "overspent": true,
-            "fill": 0.0
+            "available": 13000,
+            "remaining": 10499,
+            "overspent": false,
+            "fill": 0.19238461538461538
+          }
+        ],
+        "goalStates": [
+          {
+            "id": "env-car",
+            "periodsSaved": 1,
+            "saved": 5000,
+            "spent": 0,
+            "balance": 5000,
+            "remaining": 0,
+            "reached": true,
+            "progress": 1.0,
+            "periodsToTarget": 0,
+            "periodsToDate": null,
+            "onPace": null,
+            "neededPerPeriod": null
+          },
+          {
+            "id": "env-trip",
+            "periodsSaved": 4,
+            "saved": 80000,
+            "spent": 15000,
+            "balance": 65000,
+            "remaining": 35000,
+            "reached": false,
+            "progress": 0.65,
+            "periodsToTarget": 2,
+            "periodsToDate": 4,
+            "onPace": true,
+            "neededPerPeriod": 8750
           }
         ],
         "balances": {
           "acc-cash": 1001,
           "acc-chk": 105999,
           "acc-sav": 105000,
-          "acc-card": -31000
+          "acc-card": -57000
         },
-        "totalBalance": 76000,
+        "totalBalance": 50000,
         "upcoming": [
           "2028-02-29 bill-rent",
           "2028-02-29 bill-water",
@@ -11852,23 +11948,23 @@
         ],
         "ladder": {
           "lowIndex": 14,
-          "min": -54000,
-          "max": 196000,
+          "min": -80000,
+          "max": 170000,
           "goesNegative": true,
           "points": [
             {
               "date": "2028-02-27",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-02-28",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-02-29",
-              "balance": -51000,
+              "balance": -77000,
               "events": [
                 "bill-rent",
                 "bill-water",
@@ -11877,150 +11973,150 @@
             },
             {
               "date": "2028-03-01",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-02",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-03",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-04",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-05",
-              "balance": -52500,
+              "balance": -78500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-06",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-07",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-08",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-09",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-10",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-11",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-12",
-              "balance": -54000,
+              "balance": -80000,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-13",
-              "balance": -54000,
+              "balance": -80000,
               "events": []
             },
             {
               "date": "2028-03-14",
-              "balance": -54000,
+              "balance": -80000,
               "events": []
             },
             {
               "date": "2028-03-15",
-              "balance": 196000,
+              "balance": 170000,
               "events": [
                 "bill-pay"
               ]
             },
             {
               "date": "2028-03-16",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-17",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-18",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-19",
-              "balance": 194500,
+              "balance": 168500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-20",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-21",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-22",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-23",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-24",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-25",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-26",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-27",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-28",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             }
           ]
@@ -12049,73 +12145,73 @@
           "txn-07",
           "txn-06"
         ],
-        "ownEntryCount": 12,
+        "ownEntryCount": 15,
         "ladder60": {
           "lowIndex": 14,
-          "min": -54000,
-          "max": 322500,
+          "min": -80000,
+          "max": 296500,
           "balances": [
-            76000,
-            76000,
-            -51000,
-            -51000,
-            -51000,
-            -51000,
-            -51000,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -54000,
-            -54000,
-            -54000,
-            196000,
-            196000,
-            196000,
-            196000,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500
+            50000,
+            50000,
+            -77000,
+            -77000,
+            -77000,
+            -77000,
+            -77000,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -80000,
+            -80000,
+            -80000,
+            170000,
+            170000,
+            170000,
+            170000,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500
           ]
         },
         "previousPeriod": {
@@ -12127,12 +12223,16 @@
             {
               "id": "cat-fun",
               "value": 22000.0
+            },
+            {
+              "id": "cat-trip",
+              "value": 15000.0
             }
           ],
-          "spentIn": 142000,
+          "spentIn": 157000,
           "earnedIn": 250000
         },
-        "csv": "date,account,category,type,amount,note\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n",
+        "csv": "date,account,category,type,amount,note\n2027-10-02,\"Card\",\"Trip\",expense,-70.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-20,\"Card\",\"Trip\",expense,-150.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n2028-03-05,\"Card\",\"Trip\",expense,-40.00,\"future\"\n",
         "occurrences": {
           "bill-rent": [
             "2027-11-30",
@@ -12312,6 +12412,18 @@
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true
+            },
+            {
+              "id": "cat-trip",
+              "name": "Trip",
+              "hueIndex": 4,
+              "isIncome": false
+            },
+            {
+              "id": "cat-car",
+              "name": "Car",
+              "hueIndex": 5,
+              "isIncome": false
             }
           ]
         },
@@ -12329,6 +12441,23 @@
               "categoryId": "cat-fun",
               "budgetCents": 10000,
               "rollover": true
+            },
+            {
+              "id": "env-trip",
+              "categoryId": "cat-trip",
+              "budgetCents": 20000,
+              "rollover": false,
+              "targetCents": 100000,
+              "targetDate": "2028-06-30",
+              "startsOn": "2027-11-10"
+            },
+            {
+              "id": "env-car",
+              "categoryId": "cat-car",
+              "budgetCents": 5000,
+              "rollover": false,
+              "targetCents": 5000,
+              "startsOn": "2028-02-01"
             }
           ]
         },
@@ -12525,6 +12654,33 @@
               "kind": "income",
               "categoryId": "cat-pay",
               "note": ""
+            },
+            {
+              "id": "txn-14",
+              "date": "2027-10-02",
+              "accountId": "acc-card",
+              "amountCents": -7000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-15",
+              "date": "2028-01-20",
+              "accountId": "acc-card",
+              "amountCents": -15000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-16",
+              "date": "2028-03-05",
+              "accountId": "acc-card",
+              "amountCents": -4000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": "future"
             }
           ]
         }
@@ -12558,14 +12714,18 @@
             "acc-card"
           ],
           "categories": [
+            "cat-car",
             "cat-food",
             "cat-fun",
             "cat-pay",
-            "cat-rent"
+            "cat-rent",
+            "cat-trip"
           ],
           "envelopes": [
+            "env-car",
             "env-food",
-            "env-fun"
+            "env-fun",
+            "env-trip"
           ],
           "bills": [
             "bill-gym",
@@ -12576,6 +12736,7 @@
             "bill-water"
           ],
           "txns": [
+            "txn-16",
             "txn-12",
             "txn-11",
             "txn-10",
@@ -12584,20 +12745,22 @@
             "txn-07",
             "txn-06",
             "txn-05",
+            "txn-15",
             "txn-04",
             "txn-03",
             "txn-13",
             "txn-02",
-            "txn-01"
+            "txn-01",
+            "txn-14"
           ]
         },
         "safeToSpend": {
-          "pool": 23000,
+          "pool": 43000,
           "spent": 15500,
           "committed": 0,
           "daysRemaining": 1,
-          "left": 7500,
-          "perDay": 7500
+          "left": 27500,
+          "perDay": 27500
         },
         "envelopeStates": [
           {
@@ -12613,21 +12776,51 @@
           {
             "id": "env-fun",
             "budget": 10000,
-            "carried": -17000,
+            "carried": 3000,
             "spent": 2501,
-            "available": -7000,
-            "remaining": -9501,
-            "overspent": true,
-            "fill": 0.0
+            "available": 13000,
+            "remaining": 10499,
+            "overspent": false,
+            "fill": 0.19238461538461538
+          }
+        ],
+        "goalStates": [
+          {
+            "id": "env-car",
+            "periodsSaved": 1,
+            "saved": 5000,
+            "spent": 0,
+            "balance": 5000,
+            "remaining": 0,
+            "reached": true,
+            "progress": 1.0,
+            "periodsToTarget": 0,
+            "periodsToDate": null,
+            "onPace": null,
+            "neededPerPeriod": null
+          },
+          {
+            "id": "env-trip",
+            "periodsSaved": 4,
+            "saved": 80000,
+            "spent": 15000,
+            "balance": 65000,
+            "remaining": 35000,
+            "reached": false,
+            "progress": 0.65,
+            "periodsToTarget": 2,
+            "periodsToDate": 5,
+            "onPace": true,
+            "neededPerPeriod": 7000
           }
         ],
         "balances": {
           "acc-cash": 1001,
           "acc-chk": 105999,
           "acc-sav": 105000,
-          "acc-card": -31000
+          "acc-card": -57000
         },
-        "totalBalance": 76000,
+        "totalBalance": 50000,
         "upcoming": [
           "2028-02-29 bill-rent",
           "2028-02-29 bill-water",
@@ -12642,23 +12835,23 @@
         ],
         "ladder": {
           "lowIndex": 14,
-          "min": -54000,
-          "max": 196000,
+          "min": -80000,
+          "max": 170000,
           "goesNegative": true,
           "points": [
             {
               "date": "2028-02-27",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-02-28",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-02-29",
-              "balance": -51000,
+              "balance": -77000,
               "events": [
                 "bill-rent",
                 "bill-water",
@@ -12667,150 +12860,150 @@
             },
             {
               "date": "2028-03-01",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-02",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-03",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-04",
-              "balance": -51000,
+              "balance": -77000,
               "events": []
             },
             {
               "date": "2028-03-05",
-              "balance": -52500,
+              "balance": -78500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-06",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-07",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-08",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-09",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-10",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-11",
-              "balance": -52500,
+              "balance": -78500,
               "events": []
             },
             {
               "date": "2028-03-12",
-              "balance": -54000,
+              "balance": -80000,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-13",
-              "balance": -54000,
+              "balance": -80000,
               "events": []
             },
             {
               "date": "2028-03-14",
-              "balance": -54000,
+              "balance": -80000,
               "events": []
             },
             {
               "date": "2028-03-15",
-              "balance": 196000,
+              "balance": 170000,
               "events": [
                 "bill-pay"
               ]
             },
             {
               "date": "2028-03-16",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-17",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-18",
-              "balance": 196000,
+              "balance": 170000,
               "events": []
             },
             {
               "date": "2028-03-19",
-              "balance": 194500,
+              "balance": 168500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-20",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-21",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-22",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-23",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-24",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-25",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-26",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-27",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             },
             {
               "date": "2028-03-28",
-              "balance": 194500,
+              "balance": 168500,
               "events": []
             }
           ]
@@ -12844,73 +13037,73 @@
           "txn-06",
           "txn-05"
         ],
-        "ownEntryCount": 12,
+        "ownEntryCount": 15,
         "ladder60": {
           "lowIndex": 14,
-          "min": -54000,
-          "max": 322500,
+          "min": -80000,
+          "max": 296500,
           "balances": [
-            76000,
-            76000,
-            -51000,
-            -51000,
-            -51000,
-            -51000,
-            -51000,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -52500,
-            -54000,
-            -54000,
-            -54000,
-            196000,
-            196000,
-            196000,
-            196000,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            194500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            72500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500,
-            322500
+            50000,
+            50000,
+            -77000,
+            -77000,
+            -77000,
+            -77000,
+            -77000,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -78500,
+            -80000,
+            -80000,
+            -80000,
+            170000,
+            170000,
+            170000,
+            170000,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            168500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            46500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500,
+            296500
           ]
         },
         "previousPeriod": {
@@ -12918,12 +13111,16 @@
             {
               "id": "cat-fun",
               "value": 22000.0
+            },
+            {
+              "id": "cat-trip",
+              "value": 15000.0
             }
           ],
-          "spentIn": 22000,
+          "spentIn": 37000,
           "earnedIn": 250000
         },
-        "csv": "date,account,category,type,amount,note\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n",
+        "csv": "date,account,category,type,amount,note\n2027-10-02,\"Card\",\"Trip\",expense,-70.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-20,\"Card\",\"Trip\",expense,-150.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n2028-03-05,\"Card\",\"Trip\",expense,-40.00,\"future\"\n",
         "occurrences": {
           "bill-rent": [
             "2027-11-30",
@@ -13111,6 +13308,18 @@
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true
+            },
+            {
+              "id": "cat-trip",
+              "name": "Trip",
+              "hueIndex": 4,
+              "isIncome": false
+            },
+            {
+              "id": "cat-car",
+              "name": "Car",
+              "hueIndex": 5,
+              "isIncome": false
             }
           ]
         },
@@ -13128,6 +13337,23 @@
               "categoryId": "cat-fun",
               "budgetCents": 10000,
               "rollover": true
+            },
+            {
+              "id": "env-trip",
+              "categoryId": "cat-trip",
+              "budgetCents": 20000,
+              "rollover": false,
+              "targetCents": 100000,
+              "targetDate": "2028-06-30",
+              "startsOn": "2027-11-10"
+            },
+            {
+              "id": "env-car",
+              "categoryId": "cat-car",
+              "budgetCents": 5000,
+              "rollover": false,
+              "targetCents": 5000,
+              "startsOn": "2028-02-01"
             }
           ]
         },
@@ -13324,6 +13550,33 @@
               "kind": "income",
               "categoryId": "cat-pay",
               "note": ""
+            },
+            {
+              "id": "txn-14",
+              "date": "2027-10-02",
+              "accountId": "acc-card",
+              "amountCents": -7000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-15",
+              "date": "2028-01-20",
+              "accountId": "acc-card",
+              "amountCents": -15000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-16",
+              "date": "2028-03-05",
+              "accountId": "acc-card",
+              "amountCents": -4000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": "future"
             }
           ]
         }
@@ -13357,14 +13610,18 @@
             "acc-card"
           ],
           "categories": [
+            "cat-car",
             "cat-food",
             "cat-fun",
             "cat-pay",
-            "cat-rent"
+            "cat-rent",
+            "cat-trip"
           ],
           "envelopes": [
+            "env-car",
             "env-food",
-            "env-fun"
+            "env-fun",
+            "env-trip"
           ],
           "bills": [
             "bill-gym",
@@ -13375,6 +13632,7 @@
             "bill-water"
           ],
           "txns": [
+            "txn-16",
             "txn-12",
             "txn-11",
             "txn-10",
@@ -13383,20 +13641,22 @@
             "txn-07",
             "txn-06",
             "txn-05",
+            "txn-15",
             "txn-04",
             "txn-03",
             "txn-13",
             "txn-02",
-            "txn-01"
+            "txn-01",
+            "txn-14"
           ]
         },
         "safeToSpend": {
-          "pool": 35000,
+          "pool": 55000,
           "spent": 26000,
           "committed": 0,
           "daysRemaining": 14,
-          "left": 9000,
-          "perDay": 642
+          "left": 29000,
+          "perDay": 2071
         },
         "envelopeStates": [
           {
@@ -13412,21 +13672,51 @@
           {
             "id": "env-fun",
             "budget": 10000,
-            "carried": -5000,
+            "carried": 15000,
             "spent": 22000,
-            "available": 5000,
-            "remaining": -17000,
-            "overspent": true,
-            "fill": 4.4
+            "available": 25000,
+            "remaining": 3000,
+            "overspent": false,
+            "fill": 0.88
+          }
+        ],
+        "goalStates": [
+          {
+            "id": "env-car",
+            "periodsSaved": 0,
+            "saved": 0,
+            "spent": 0,
+            "balance": 0,
+            "remaining": 5000,
+            "reached": false,
+            "progress": 0.0,
+            "periodsToTarget": 1,
+            "periodsToDate": null,
+            "onPace": null,
+            "neededPerPeriod": null
+          },
+          {
+            "id": "env-trip",
+            "periodsSaved": 3,
+            "saved": 60000,
+            "spent": 0,
+            "balance": 60000,
+            "remaining": 40000,
+            "reached": false,
+            "progress": 0.6,
+            "periodsToTarget": 2,
+            "periodsToDate": 6,
+            "onPace": true,
+            "neededPerPeriod": 6667
           }
         ],
         "balances": {
           "acc-cash": 1001,
           "acc-chk": 105999,
           "acc-sav": 105000,
-          "acc-card": -31000
+          "acc-card": -57000
         },
-        "totalBalance": 76000,
+        "totalBalance": 50000,
         "upcoming": [
           "2028-01-15 bill-pay",
           "2028-01-16 bill-sun",
@@ -13438,171 +13728,171 @@
         "dueToday": [],
         "ladder": {
           "lowIndex": 0,
-          "min": 76000,
-          "max": 326000,
+          "min": 50000,
+          "max": 300000,
           "goesNegative": false,
           "points": [
             {
               "date": "2028-01-01",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-02",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-03",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-04",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-05",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-06",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-07",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-08",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-09",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-10",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-11",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-12",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-13",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-14",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2028-01-15",
-              "balance": 326000,
+              "balance": 300000,
               "events": [
                 "bill-pay"
               ]
             },
             {
               "date": "2028-01-16",
-              "balance": 324500,
+              "balance": 298500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-01-17",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-18",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-19",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-20",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-21",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-22",
-              "balance": 324500,
+              "balance": 298500,
               "events": []
             },
             {
               "date": "2028-01-23",
-              "balance": 323000,
+              "balance": 297000,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-01-24",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-25",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-26",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-27",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-28",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-29",
-              "balance": 323000,
+              "balance": 297000,
               "events": []
             },
             {
               "date": "2028-01-30",
-              "balance": 321500,
+              "balance": 295500,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-01-31",
-              "balance": 199500,
+              "balance": 173500,
               "events": [
                 "bill-rent",
                 "bill-water"
@@ -13627,73 +13917,73 @@
           "txn-13",
           "txn-02"
         ],
-        "ownEntryCount": 12,
+        "ownEntryCount": 15,
         "ladder60": {
           "lowIndex": 0,
-          "min": 76000,
-          "max": 446500,
+          "min": 50000,
+          "max": 420500,
           "balances": [
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            326000,
-            324500,
-            324500,
-            324500,
-            324500,
-            324500,
-            324500,
-            324500,
-            323000,
-            323000,
-            323000,
-            323000,
-            323000,
-            323000,
-            323000,
-            321500,
-            199500,
-            199500,
-            199500,
-            199500,
-            199500,
-            199500,
-            198000,
-            198000,
-            198000,
-            198000,
-            198000,
-            198000,
-            198000,
-            196500,
-            196500,
-            446500,
-            446500,
-            446500,
-            446500,
-            446500,
-            445000,
-            445000,
-            445000,
-            445000,
-            445000,
-            445000,
-            445000,
-            443500,
-            443500,
-            316500,
-            316500
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            300000,
+            298500,
+            298500,
+            298500,
+            298500,
+            298500,
+            298500,
+            298500,
+            297000,
+            297000,
+            297000,
+            297000,
+            297000,
+            297000,
+            297000,
+            295500,
+            173500,
+            173500,
+            173500,
+            173500,
+            173500,
+            173500,
+            172000,
+            172000,
+            172000,
+            172000,
+            172000,
+            172000,
+            172000,
+            170500,
+            170500,
+            420500,
+            420500,
+            420500,
+            420500,
+            420500,
+            419000,
+            419000,
+            419000,
+            419000,
+            419000,
+            419000,
+            419000,
+            417500,
+            417500,
+            290500,
+            290500
           ]
         },
         "previousPeriod": {
@@ -13706,7 +13996,7 @@
           "spentIn": 15000,
           "earnedIn": 0
         },
-        "csv": "date,account,category,type,amount,note\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n",
+        "csv": "date,account,category,type,amount,note\n2027-10-02,\"Card\",\"Trip\",expense,-70.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-20,\"Card\",\"Trip\",expense,-150.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n2028-03-05,\"Card\",\"Trip\",expense,-40.00,\"future\"\n",
         "occurrences": {
           "bill-rent": [
             "2027-11-30",
@@ -13871,6 +14161,18 @@
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true
+            },
+            {
+              "id": "cat-trip",
+              "name": "Trip",
+              "hueIndex": 4,
+              "isIncome": false
+            },
+            {
+              "id": "cat-car",
+              "name": "Car",
+              "hueIndex": 5,
+              "isIncome": false
             }
           ]
         },
@@ -13888,6 +14190,23 @@
               "categoryId": "cat-fun",
               "budgetCents": 10000,
               "rollover": true
+            },
+            {
+              "id": "env-trip",
+              "categoryId": "cat-trip",
+              "budgetCents": 20000,
+              "rollover": false,
+              "targetCents": 100000,
+              "targetDate": "2028-06-30",
+              "startsOn": "2027-11-10"
+            },
+            {
+              "id": "env-car",
+              "categoryId": "cat-car",
+              "budgetCents": 5000,
+              "rollover": false,
+              "targetCents": 5000,
+              "startsOn": "2028-02-01"
             }
           ]
         },
@@ -14093,6 +14412,33 @@
               "kind": "income",
               "categoryId": "cat-pay",
               "note": ""
+            },
+            {
+              "id": "txn-14",
+              "date": "2027-10-02",
+              "accountId": "acc-card",
+              "amountCents": -7000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-15",
+              "date": "2028-01-20",
+              "accountId": "acc-card",
+              "amountCents": -15000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-16",
+              "date": "2028-03-05",
+              "accountId": "acc-card",
+              "amountCents": -4000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": "future"
             }
           ]
         }
@@ -14126,14 +14472,18 @@
             "acc-card"
           ],
           "categories": [
+            "cat-car",
             "cat-food",
             "cat-fun",
             "cat-pay",
-            "cat-rent"
+            "cat-rent",
+            "cat-trip"
           ],
           "envelopes": [
+            "env-car",
             "env-food",
-            "env-fun"
+            "env-fun",
+            "env-trip"
           ],
           "bills": [
             "bill-gym",
@@ -14144,6 +14494,7 @@
             "bill-water"
           ],
           "txns": [
+            "txn-16",
             "txn-12",
             "txn-11",
             "txn-10",
@@ -14152,11 +14503,13 @@
             "txn-07",
             "txn-06",
             "txn-05",
+            "txn-15",
             "txn-04",
             "txn-03",
             "txn-13",
             "txn-02",
             "txn-01",
+            "txn-14",
             "txn-00"
           ]
         },
@@ -14190,13 +14543,43 @@
             "fill": 0.02689247311827957
           }
         ],
+        "goalStates": [
+          {
+            "id": "env-car",
+            "periodsSaved": 1,
+            "saved": 5000,
+            "spent": 0,
+            "balance": 5000,
+            "remaining": 0,
+            "reached": true,
+            "progress": 1.0,
+            "periodsToTarget": 0,
+            "periodsToDate": null,
+            "onPace": null,
+            "neededPerPeriod": null
+          },
+          {
+            "id": "env-trip",
+            "periodsSaved": 4,
+            "saved": 80000,
+            "spent": 15000,
+            "balance": 65000,
+            "remaining": 35000,
+            "reached": false,
+            "progress": 0.65,
+            "periodsToTarget": 2,
+            "periodsToDate": 4,
+            "onPace": true,
+            "neededPerPeriod": 8750
+          }
+        ],
         "balances": {
           "acc-cash": 301,
           "acc-chk": 105999,
           "acc-sav": 105000,
-          "acc-card": -31000
+          "acc-card": -57000
         },
-        "totalBalance": 75300,
+        "totalBalance": 49300,
         "upcoming": [
           "2028-02-29 bill-rent",
           "2028-02-29 bill-water",
@@ -14211,23 +14594,23 @@
         ],
         "ladder": {
           "lowIndex": 14,
-          "min": -54700,
-          "max": 195300,
+          "min": -80700,
+          "max": 169300,
           "goesNegative": true,
           "points": [
             {
               "date": "2028-02-27",
-              "balance": 75300,
+              "balance": 49300,
               "events": []
             },
             {
               "date": "2028-02-28",
-              "balance": 75300,
+              "balance": 49300,
               "events": []
             },
             {
               "date": "2028-02-29",
-              "balance": -51700,
+              "balance": -77700,
               "events": [
                 "bill-rent",
                 "bill-water",
@@ -14236,150 +14619,150 @@
             },
             {
               "date": "2028-03-01",
-              "balance": -51700,
+              "balance": -77700,
               "events": []
             },
             {
               "date": "2028-03-02",
-              "balance": -51700,
+              "balance": -77700,
               "events": []
             },
             {
               "date": "2028-03-03",
-              "balance": -51700,
+              "balance": -77700,
               "events": []
             },
             {
               "date": "2028-03-04",
-              "balance": -51700,
+              "balance": -77700,
               "events": []
             },
             {
               "date": "2028-03-05",
-              "balance": -53200,
+              "balance": -79200,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-06",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-07",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-08",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-09",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-10",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-11",
-              "balance": -53200,
+              "balance": -79200,
               "events": []
             },
             {
               "date": "2028-03-12",
-              "balance": -54700,
+              "balance": -80700,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-13",
-              "balance": -54700,
+              "balance": -80700,
               "events": []
             },
             {
               "date": "2028-03-14",
-              "balance": -54700,
+              "balance": -80700,
               "events": []
             },
             {
               "date": "2028-03-15",
-              "balance": 195300,
+              "balance": 169300,
               "events": [
                 "bill-pay"
               ]
             },
             {
               "date": "2028-03-16",
-              "balance": 195300,
+              "balance": 169300,
               "events": []
             },
             {
               "date": "2028-03-17",
-              "balance": 195300,
+              "balance": 169300,
               "events": []
             },
             {
               "date": "2028-03-18",
-              "balance": 195300,
+              "balance": 169300,
               "events": []
             },
             {
               "date": "2028-03-19",
-              "balance": 193800,
+              "balance": 167800,
               "events": [
                 "bill-sun"
               ]
             },
             {
               "date": "2028-03-20",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-21",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-22",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-23",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-24",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-25",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-26",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-27",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             },
             {
               "date": "2028-03-28",
-              "balance": 193800,
+              "balance": 167800,
               "events": []
             }
           ]
@@ -14408,73 +14791,73 @@
           "txn-07",
           "txn-06"
         ],
-        "ownEntryCount": 13,
+        "ownEntryCount": 16,
         "ladder60": {
           "lowIndex": 14,
-          "min": -54700,
-          "max": 321800,
+          "min": -80700,
+          "max": 295800,
           "balances": [
-            75300,
-            75300,
-            -51700,
-            -51700,
-            -51700,
-            -51700,
-            -51700,
-            -53200,
-            -53200,
-            -53200,
-            -53200,
-            -53200,
-            -53200,
-            -53200,
-            -54700,
-            -54700,
-            -54700,
-            195300,
-            195300,
-            195300,
-            195300,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            193800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            71800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800,
-            321800
+            49300,
+            49300,
+            -77700,
+            -77700,
+            -77700,
+            -77700,
+            -77700,
+            -79200,
+            -79200,
+            -79200,
+            -79200,
+            -79200,
+            -79200,
+            -79200,
+            -80700,
+            -80700,
+            -80700,
+            169300,
+            169300,
+            169300,
+            169300,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            167800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            45800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800,
+            295800
           ]
         },
         "previousPeriod": {
@@ -14486,12 +14869,16 @@
             {
               "id": "cat-fun",
               "value": 22000.0
+            },
+            {
+              "id": "cat-trip",
+              "value": 15000.0
             }
           ],
-          "spentIn": 142000,
+          "spentIn": 157000,
           "earnedIn": 250000
         },
-        "csv": "date,account,category,type,amount,note\n2026-01-10,\"Cash\",\"Food\",expense,-7.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n",
+        "csv": "date,account,category,type,amount,note\n2026-01-10,\"Cash\",\"Food\",expense,-7.00,\"\"\n2027-10-02,\"Card\",\"Trip\",expense,-70.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-20,\"Card\",\"Trip\",expense,-150.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n2028-03-05,\"Card\",\"Trip\",expense,-40.00,\"future\"\n",
         "occurrences": {
           "bill-rent": [
             "2027-11-30",
@@ -14671,6 +15058,18 @@
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true
+            },
+            {
+              "id": "cat-trip",
+              "name": "Trip",
+              "hueIndex": 4,
+              "isIncome": false
+            },
+            {
+              "id": "cat-car",
+              "name": "Car",
+              "hueIndex": 5,
+              "isIncome": false
             }
           ]
         },
@@ -14871,6 +15270,33 @@
               "kind": "income",
               "categoryId": "cat-pay",
               "note": ""
+            },
+            {
+              "id": "txn-14",
+              "date": "2027-10-02",
+              "accountId": "acc-card",
+              "amountCents": -7000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-15",
+              "date": "2028-01-20",
+              "accountId": "acc-card",
+              "amountCents": -15000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": ""
+            },
+            {
+              "id": "txn-16",
+              "date": "2028-03-05",
+              "accountId": "acc-card",
+              "amountCents": -4000,
+              "kind": "expense",
+              "categoryId": "cat-trip",
+              "note": "future"
             }
           ]
         }
@@ -14904,10 +15330,12 @@
             "acc-card"
           ],
           "categories": [
+            "cat-car",
             "cat-food",
             "cat-fun",
             "cat-pay",
-            "cat-rent"
+            "cat-rent",
+            "cat-trip"
           ],
           "envelopes": [],
           "bills": [
@@ -14919,6 +15347,7 @@
             "bill-water"
           ],
           "txns": [
+            "txn-16",
             "txn-12",
             "txn-11",
             "txn-10",
@@ -14927,22 +15356,25 @@
             "txn-07",
             "txn-06",
             "txn-05",
+            "txn-15",
             "txn-04",
             "txn-03",
             "txn-13",
             "txn-02",
-            "txn-01"
+            "txn-01",
+            "txn-14"
           ]
         },
         "safeToSpend": null,
         "envelopeStates": [],
+        "goalStates": [],
         "balances": {
           "acc-cash": 1001,
           "acc-chk": 105999,
           "acc-sav": 105000,
-          "acc-card": -31000
+          "acc-card": -57000
         },
-        "totalBalance": 76000,
+        "totalBalance": 50000,
         "upcoming": [
           "2029-01-15 bill-pay"
         ],
@@ -14952,165 +15384,165 @@
         ],
         "ladder": {
           "lowIndex": 0,
-          "min": 76000,
-          "max": 326000,
+          "min": 50000,
+          "max": 300000,
           "goesNegative": false,
           "points": [
             {
               "date": "2028-12-31",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-01",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-02",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-03",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-04",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-05",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-06",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-07",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-08",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-09",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-10",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-11",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-12",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-13",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-14",
-              "balance": 76000,
+              "balance": 50000,
               "events": []
             },
             {
               "date": "2029-01-15",
-              "balance": 326000,
+              "balance": 300000,
               "events": [
                 "bill-pay"
               ]
             },
             {
               "date": "2029-01-16",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-17",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-18",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-19",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-20",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-21",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-22",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-23",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-24",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-25",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-26",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-27",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-28",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-29",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             },
             {
               "date": "2029-01-30",
-              "balance": 326000,
+              "balance": 300000,
               "events": []
             }
           ]
@@ -15119,73 +15551,73 @@
         "spentIn": 0,
         "earnedIn": 0,
         "txnsInPeriod": [],
-        "ownEntryCount": 12,
+        "ownEntryCount": 15,
         "ladder60": {
           "lowIndex": 0,
-          "min": 76000,
-          "max": 454000,
+          "min": 50000,
+          "max": 428000,
           "balances": [
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            76000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            326000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            204000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            454000,
-            327000,
-            327000
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            50000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            300000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            178000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            428000,
+            301000,
+            301000
           ]
         },
         "previousPeriod": {
@@ -15193,7 +15625,7 @@
           "spentIn": 0,
           "earnedIn": 0
         },
-        "csv": "date,account,category,type,amount,note\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n",
+        "csv": "date,account,category,type,amount,note\n2027-10-02,\"Card\",\"Trip\",expense,-70.00,\"\"\n2027-12-03,\"Checking\",\"fun\",expense,-150.00,\"\"\n2027-12-20,\"Card\",\"Food\",expense,-40.00,\"\"\n2027-12-20,\"Savings\",\"Pay\",income,50.00,\"\"\n2028-01-05,\"Checking\",\"fun\",expense,-220.00,\"\"\n2028-01-15,\"Checking\",\"Pay\",income,2500.00,\"\"\n2028-01-20,\"Card\",\"Trip\",expense,-150.00,\"\"\n2028-01-31,\"Checking\",\"Rent\",expense,-1200.00,\"\"\n2028-02-01,\"Checking\",\"\",transfer,-300.00,\"\"\n2028-02-01,\"Card\",\"\",transfer,300.00,\"\"\n2028-02-10,\"Card\",\"Food\",expense,-120.00,\"\"\n2028-02-14,\"Checking\",\"Uncategorized\",expense,-35.00,\"\"\n2028-02-27,\"Checking\",\"fun\",expense,-25.01,\"today\"\n2028-02-27,\"Cash\",\"Food\",expense,-9.99,\"\"\n2028-03-02,\"Checking\",\"Food\",expense,-10.00,\"future\"\n2028-03-05,\"Card\",\"Trip\",expense,-40.00,\"future\"\n",
         "occurrences": {
           "bill-rent": [
             "2027-11-30",
@@ -15354,6 +15786,7 @@
         },
         "safeToSpend": null,
         "envelopeStates": [],
+        "goalStates": [],
         "balances": {},
         "totalBalance": 0,
         "upcoming": [],

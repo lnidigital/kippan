@@ -66,6 +66,9 @@ class RestoreBackup
             'stores.envelopes.items.*.categoryId' => ['required', 'string', 'distinct'],
             'stores.envelopes.items.*.budgetCents' => ['required', 'integer', 'between:0,'.LedgerRules::MAX_CENTS],
             'stores.envelopes.items.*.rollover' => ['sometimes', 'boolean'],
+            'stores.envelopes.items.*.targetCents' => ['sometimes', 'nullable', 'integer', 'between:1,'.LedgerRules::MAX_CENTS],
+            'stores.envelopes.items.*.targetDate' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'stores.envelopes.items.*.startsOn' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
 
             'stores.bills.items.*.id' => $id,
             'stores.bills.items.*.name' => ['present', 'nullable', 'string', 'max:255'],
@@ -159,6 +162,9 @@ class RestoreBackup
                 'category_id' => $category($item),
                 'budget_cents' => $item['budgetCents'],
                 'rollover' => $item['rollover'] ?? false,
+                'target_cents' => $item['targetCents'] ?? null,
+                'target_date' => $item['targetDate'] ?? null,
+                'starts_on' => $item['startsOn'] ?? null,
             ]), $envelopes));
 
             $this->insert('bill_rules', array_map(fn (array $item) => $row([

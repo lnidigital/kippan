@@ -13,6 +13,7 @@ use App\Tallora\Data\LedgerData;
 use App\Tallora\Data\Txn;
 use App\Tallora\Results\BillOccurrence;
 use App\Tallora\Results\EnvelopeState;
+use App\Tallora\Results\GoalState;
 use App\Tallora\Results\LadderSeries;
 use App\Tallora\Results\SafeToSpend;
 use DateTimeImmutable;
@@ -194,8 +195,26 @@ final class Ledger
     {
         return array_map(
             fn (Envelope $e) => $this->engine->envelopeState($e, $period ?? $this->period(), $this->data->txns),
-            $this->envelopes(),
+            array_values(array_filter($this->envelopes(), fn (Envelope $e) => ! $e->isGoal())),
         );
+    }
+
+    /**
+     * The goals, as of $period.
+     *
+     * @return list<GoalState>
+     */
+    public function goalStates(?BudgetPeriod $period = null): array
+    {
+        return array_map(
+            fn (Envelope $e) => $this->goalState($e, $period),
+            array_values(array_filter($this->envelopes(), fn (Envelope $e) => $e->isGoal())),
+        );
+    }
+
+    public function goalState(Envelope $envelope, ?BudgetPeriod $period = null): GoalState
+    {
+        return $this->engine->goalState($envelope, $period ?? $this->period(), $this->periodStartDay, $this->data->txns);
     }
 
     public function balanceOf(Account $account): int

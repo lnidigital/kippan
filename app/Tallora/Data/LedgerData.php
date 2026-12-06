@@ -81,6 +81,9 @@ final readonly class LedgerData
                 categoryId: $categoryIds[$e->category_id] ?? '',
                 budgetCents: $e->budget_cents,
                 rollover: $e->rollover,
+                targetCents: $e->target_cents,
+                targetDate: $e->target_date !== null ? Day::parse($e->target_date->toDateString()) : null,
+                startsOn: $e->starts_on !== null ? Day::parse($e->starts_on->toDateString()) : null,
             ))->all()),
             bills: array_values($user->billRules()->orderBy('id')->get()->map(fn (BillRuleModel $b) => new BillRule(
                 id: $b->client_id,

@@ -23,6 +23,9 @@ class EnvelopeResource extends JsonResource
             'categoryId' => $this->category->client_id,
             'budgetCents' => $this->budget_cents,
             'rollover' => $this->rollover,
+            ...($this->target_cents !== null ? ['targetCents' => $this->target_cents] : []),
+            ...($this->target_date !== null ? ['targetDate' => $this->target_date->toDateString()] : []),
+            ...($this->starts_on !== null ? ['startsOn' => $this->starts_on->toDateString()] : []),
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];
     }

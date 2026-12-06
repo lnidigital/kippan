@@ -133,6 +133,32 @@ class CashflowParityTest extends TestCase
             $this->assertEqualsWithDelta($want['fill'], $state->fill(), self::FLOAT_DELTA, "fill of {$want['id']}");
         }
 
+        // Goals.
+        $goals = $ledger->goalStates();
+        $this->assertCount(count($expected['goalStates']), $goals, 'goal count');
+
+        foreach ($expected['goalStates'] as $i => $want) {
+            $goal = $goals[$i];
+            $this->assertSame(
+                array_diff_key($want, ['progress' => 0]),
+                [
+                    'id' => $goal->envelope->id,
+                    'periodsSaved' => $goal->periodsSaved,
+                    'saved' => $goal->savedCents,
+                    'spent' => $goal->spentCents,
+                    'balance' => $goal->balanceCents(),
+                    'remaining' => $goal->remainingCents(),
+                    'reached' => $goal->isReached(),
+                    'periodsToTarget' => $goal->periodsToTarget,
+                    'periodsToDate' => $goal->periodsToDate,
+                    'onPace' => $goal->isOnPace(),
+                    'neededPerPeriod' => $goal->neededPerPeriodCents(),
+                ],
+                "goal {$want['id']}",
+            );
+            $this->assertEqualsWithDelta($want['progress'], $goal->progress(), self::FLOAT_DELTA, "progress of {$want['id']}");
+        }
+
         // Balances.
         $balances = [];
 
