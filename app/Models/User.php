@@ -40,6 +40,16 @@ class User extends Authenticatable implements PasskeyUser
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
+     * Defaults matching the database, so a user created in this request has them too.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'currency_symbol' => '$',
+        'period_start_day' => 1,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
