@@ -25,6 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $password
  * @property string $currency_symbol
  * @property int $period_start_day
+ * @property string|null $timezone
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at

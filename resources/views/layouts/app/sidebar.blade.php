@@ -11,9 +11,18 @@
             </flux:sidebar.header>
 
             <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                <flux:sidebar.group class="grid">
+                    <flux:sidebar.item icon="sun" :href="route('today')" :current="request()->routeIs('today')" wire:navigate data-test="nav-today">
+                        {{ __('Today') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="list-bullet" :href="route('activity')" :current="request()->routeIs('activity')" wire:navigate data-test="nav-activity">
+                        {{ __('Activity') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="wallet" :href="route('budgets')" :current="request()->routeIs('budgets')" wire:navigate data-test="nav-budgets">
+                        {{ __('Budgets') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="chart-bar" :href="route('insights')" :current="request()->routeIs('insights')" wire:navigate data-test="nav-insights">
+                        {{ __('Insights') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
@@ -21,12 +30,8 @@
             <flux:spacer />
 
             <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
-
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
+                <flux:sidebar.item icon="user" :href="route('ledger.accounts')" :current="request()->routeIs('profile.edit', 'appearance.edit', 'security.edit', 'ledger.*')" wire:navigate data-test="nav-me">
+                    {{ __('Me') }}
                 </flux:sidebar.item>
             </flux:sidebar.nav>
 
@@ -97,5 +102,26 @@
         @endpersist
 
         @fluxScripts
+
+        {{-- The day on the user's own calendar decides every figure, so the
+             browser reports its zone. A change reloads the page once so the
+             figures are worked out for the right day. --}}
+        <script data-navigate-once>
+            (() => {
+                const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (!zone || zone === @js(auth()->user()->timezone)) return;
+                fetch(@js(route('timezone')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                    },
+                    body: JSON.stringify({ timezone: zone }),
+                })
+                    .then((response) => (response.ok ? response.json() : null))
+                    .then((result) => { if (result?.changed) window.location.reload(); });
+            })();
+        </script>
     </body>
 </html>

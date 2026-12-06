@@ -1,11 +1,30 @@
 <?php
 
+use App\Http\Controllers\Tallora\ExportController;
+use App\Http\Controllers\Tallora\TimezoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    // The starter kit's home. Login and the logo still point here.
+    Route::redirect('dashboard', 'today')->name('dashboard');
+
+    Route::livewire('today', 'pages::ledger.today')->name('today');
+    Route::livewire('activity', 'pages::ledger.activity')->name('activity');
+    Route::livewire('budgets', 'pages::ledger.budgets')->name('budgets');
+    Route::livewire('insights', 'pages::ledger.insights')->name('insights');
+
+    // Setup, under Me beside the profile and sign-in settings.
+    Route::livewire('settings/accounts', 'pages::settings.accounts')->name('ledger.accounts');
+    Route::livewire('settings/categories', 'pages::settings.categories')->name('ledger.categories');
+    Route::livewire('settings/recurring', 'pages::settings.recurring')->name('ledger.bills');
+    Route::livewire('settings/ledger', 'pages::settings.ledger')->name('ledger.settings');
+    Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
+    Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
+    Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');
+
+    Route::post('timezone', TimezoneController::class)->name('timezone');
 });
 
 require __DIR__.'/settings.php';

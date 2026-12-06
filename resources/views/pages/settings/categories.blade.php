@@ -1,0 +1,167 @@
+<?php
+
+use App\Actions\Tallora\DeleteCategory;
+use App\Actions\Tallora\UpsertCategory;
+use App\Livewire\LedgerComponent;
+use App\Tallora\ClientId;
+use App\Tallora\Format;
+use Flux\Flux;
+use Livewire\Attributes\Title;
+
+/**
+ * What entries are filed under. Spending and income categories are kept
+ * apart, so a salary can never land in a spending envelope.
+ */
+new #[Title('Categories')] class extends LedgerComponent {
+    /** The app's twelve category colors. */
+    public const HUES = 12;
+
+    public ?string $categoryId = null;
+    public string $name = '';
+    public int $hueIndex = 0;
+    public bool $isIncome = false;
+
+    public function create(bool $income = false): void
+    {
+        $this->resetErrorBag();
+        $this->reset('categoryId', 'name');
+        $this->isIncome = $income;
+        // The next color along, so neighbours in the list are told apart.
+        $this->hueIndex = count($this->ledger->categories()) % self::HUES;
+
+        Flux::modal('category')->show();
+    }
+
+    public function edit(string $id): void
+    {
+        $category = $this->ledger->category($id);
+
+        if ($category === null) {
+            return;
+        }
+
+        $this->resetErrorBag();
+        $this->categoryId = $category->id;
+        $this->name = $category->name;
+        $this->hueIndex = $category->hueIndex;
+        $this->isIncome = $category->isIncome;
+
+        Flux::modal('category')->show();
+    }
+
+    public function save(): void
+    {
+        $input = $this->validateFor([
+            'name' => trim($this->name),
+            'hueIndex' => $this->hueIndex,
+            'isIncome' => $this->isIncome,
+        ], UpsertCategory::rules());
+
+        (new UpsertCategory)->handle($this->user(), $this->categoryId ?? ClientId::next('cat'), $input);
+
+        Flux::modal('category')->close();
+        Flux::toast(variant: 'success', text: $this->categoryId ? __('Category saved.') : __('Category added.'));
+        $this->ledgerChanged();
+    }
+
+    public function delete(): void
+    {
+        if ($this->categoryId === null) {
+            return;
+        }
+
+        (new DeleteCategory)->handle($this->user(), $this->categoryId);
+
+        Flux::modal('category')->close();
+        Flux::toast(text: __('Category deleted. Its entries stay, uncategorized.'));
+        $this->ledgerChanged();
+    }
+
+    /**
+     * @return array<string, int> Category id => how many entries are filed under it.
+     */
+    public function usage(): array
+    {
+        $counts = [];
+
+        foreach ($this->ledger->data->txns as $t) {
+            if ($t->categoryId !== null) {
+                $counts[$t->categoryId] = ($counts[$t->categoryId] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+}; ?>
+
+@php
+    $ledger = $this->ledger;
+    $usage = $this->usage();
+    $groups = [
+        [__('Spending'), array_values(array_filter($ledger->categories(), fn ($c) => ! $c->isIncome)), false],
+        [__('Income'), array_values(array_filter($ledger->categories(), fn ($c) => $c->isIncome)), true],
+    ];
+    $hasEnvelope = $categoryId !== null && collect($ledger->envelopes())->contains(fn ($e) => $e->categoryId === $categoryId);
+@endphp
+
+<section class="w-full">
+    @include('partials.settings-heading')
+
+    <x-pages::settings.layout :heading="__('Categories')" :subheading="__('A category is what an entry was for. Spending categories can each have an envelope on Budgets; income categories never count as spending.')" :wide="true">
+        <div class="space-y-6">
+            @foreach ($groups as [$label, $list, $income])
+                <div>
+                    <div class="mb-2 flex items-center justify-between">
+                        <flux:heading size="sm">{{ $label }}</flux:heading>
+                        <flux:button size="sm" variant="ghost" icon="plus" wire:click="create({{ $income ? 'true' : 'false' }})" data-test="category-add-{{ $income ? 'income' : 'spending' }}">{{ __('Add') }}</flux:button>
+                    </div>
+                    <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+                        @forelse ($list as $category)
+                            <button type="button" wire:click="edit(@js($category->id))" wire:key="cat-{{ $category->id }}" class="flex w-full items-center gap-3 py-3 text-left" data-test="category-row">
+                                <span class="size-2.5 rounded-full" style="background: {{ Format::hue($category->hueIndex) }}"></span>
+                                <span class="flex-1 text-sm font-medium">{{ $category->name }}</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ Format::plural($usage[$category->id] ?? 0, 'entry', 'entries') }}</span>
+                            </button>
+                        @empty
+                            <flux:text class="py-4">{{ __('None yet.') }}</flux:text>
+                        @endforelse
+                    </flux:card>
+                </div>
+            @endforeach
+        </div>
+
+        <flux:modal name="category" class="w-full max-w-md" data-test="category-modal">
+            <form wire:submit="save" class="space-y-5">
+                <flux:heading size="lg">{{ $categoryId ? __('Edit category') : __('New category') }}</flux:heading>
+
+                <flux:input wire:model="name" :label="__('Name')" data-test="category-name" />
+
+                <flux:field>
+                    <flux:label>{{ __('Color') }}</flux:label>
+                    <div class="flex flex-wrap gap-2">
+                        @for ($i = 0; $i < 12; $i++)
+                            <button type="button" wire:click="$set('hueIndex', {{ $i }})" wire:key="hue-{{ $i }}"
+                                @class(['size-7 rounded-full ring-offset-2 dark:ring-offset-zinc-800', 'ring-2 ring-zinc-800 dark:ring-white' => $hueIndex === $i])
+                                style="background: {{ Format::hue($i) }}" aria-label="{{ __('Color :n', ['n' => $i + 1]) }}"></button>
+                        @endfor
+                    </div>
+                </flux:field>
+
+                <flux:switch wire:model="isIncome" :label="__('This is money coming in')" data-test="category-income" />
+
+                <div class="flex items-center gap-2">
+                    @if ($categoryId)
+                        <flux:button variant="ghost" icon="trash" wire:click="delete"
+                            wire:confirm="{{ $hasEnvelope ? __('Delete this category? Its entries stay, uncategorized, and its envelope is removed.') : __('Delete this category? Its entries stay, uncategorized.') }}"
+                            data-test="category-delete">{{ __('Delete') }}</flux:button>
+                    @endif
+                    <flux:spacer />
+                    <flux:modal.close>
+                        <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button type="submit" variant="primary" data-test="category-save">{{ $categoryId ? __('Save') : __('Add category') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    </x-pages::settings.layout>
+</section>
