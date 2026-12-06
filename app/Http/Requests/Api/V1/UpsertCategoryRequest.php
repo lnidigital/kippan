@@ -2,20 +2,19 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Actions\Tallora\UpsertCategory;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Rules live with the write, so the API and the web forms validate alike.
+ */
 class UpsertCategoryRequest extends FormRequest
 {
     /**
-     * @return array<string, array<int, ValidationRule|string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'hueIndex' => ['required', 'integer', 'between:0,255'],
-            'isIncome' => ['sometimes', 'boolean'],
-        ];
+        return UpsertCategory::rules();
     }
 }

@@ -2,26 +2,19 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Enums\AccountKind;
-use App\Http\Requests\Api\V1\Concerns\ValidatesOwnedRecords;
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Actions\Tallora\UpsertAccount;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
+/**
+ * Rules live with the write, so the API and the web forms validate alike.
+ */
 class UpsertAccountRequest extends FormRequest
 {
-    use ValidatesOwnedRecords;
-
     /**
-     * @return array<string, array<int, ValidationRule|string|object>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'kind' => ['required', Rule::enum(AccountKind::class)],
-            'openingCents' => $this->centsRules(),
-            'archived' => ['sometimes', 'boolean'],
-        ];
+        return UpsertAccount::rules();
     }
 }

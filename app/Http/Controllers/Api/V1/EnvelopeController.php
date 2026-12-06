@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\DeleteEnvelope;
+use App\Actions\Tallora\UpsertEnvelope;
 use App\Http\Requests\Api\V1\UpsertEnvelopeRequest;
 use App\Http\Resources\EnvelopeResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Validation\ValidationException;
 
 class EnvelopeController extends ApiController
 {
@@ -29,38 +30,16 @@ class EnvelopeController extends ApiController
     /**
      * Create or replace the envelope with this app id.
      */
-    public function update(UpsertEnvelopeRequest $request, string $envelope): JsonResponse
+    public function update(UpsertEnvelopeRequest $request, string $envelope, UpsertEnvelope $upsert): JsonResponse
     {
-        $user = $this->user($request);
-        $categoryId = $this->categoryId($user, $request->validated('categoryId'));
-
-        $taken = $user->envelopes()
-            ->where('category_id', $categoryId)
-            ->where('client_id', '!=', $envelope)
-            ->exists();
-
-        if ($taken) {
-            throw ValidationException::withMessages([
-                'categoryId' => ['This category already has an envelope.'],
-            ]);
-        }
-
-        $model = $user->envelopes()->firstOrNew(['client_id' => $envelope]);
-
-        $model->fill([
-            'category_id' => $categoryId,
-            'budget_cents' => $request->validated('budgetCents'),
-            'rollover' => $request->boolean('rollover'),
-        ])->save();
-
-        $model->load('category:id,client_id');
+        $model = $upsert->handle($this->user($request), $envelope, $request->validated());
 
         return (new EnvelopeResource($model))->response()->setStatusCode($model->wasRecentlyCreated ? 201 : 200);
     }
 
-    public function destroy(Request $request, string $envelope): Response
+    public function destroy(Request $request, string $envelope, DeleteEnvelope $delete): Response
     {
-        $this->user($request)->envelopes()->where('client_id', $envelope)->firstOrFail()->delete();
+        $delete->handle($this->user($request), $envelope);
 
         return response()->noContent();
     }

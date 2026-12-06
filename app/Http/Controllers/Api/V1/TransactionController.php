@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\DeleteTransaction;
+use App\Actions\Tallora\UpsertTransaction;
 use App\Http\Requests\Api\V1\UpsertTransactionRequest;
 use App\Http\Resources\TransactionResource;
 use Illuminate\Http\JsonResponse;
@@ -56,24 +58,9 @@ class TransactionController extends ApiController
     /**
      * Create or replace the expense or income with this app id.
      */
-    public function update(UpsertTransactionRequest $request, string $transaction): JsonResponse
+    public function update(UpsertTransactionRequest $request, string $transaction, UpsertTransaction $upsert): JsonResponse
     {
-        $user = $this->user($request);
-        $model = $user->transactions()->firstOrNew(['client_id' => $transaction]);
-
-        abort_if($model->transfer_id !== null, 409, 'This transaction is half of a transfer. Edit it through the transfers endpoint.');
-
-        $model->fill([
-            'date' => $request->validated('date'),
-            'account_id' => $this->accountId($user, $request->validated('accountId')),
-            'amount_cents' => $request->validated('amountCents'),
-            'kind' => $request->validated('kind'),
-            'category_id' => $this->categoryId($user, $request->validated('categoryId')),
-            'note' => $request->validated('note'),
-            'is_sample' => $request->boolean('isSample'),
-        ])->save();
-
-        $model->load(self::RELATIONS);
+        $model = $upsert->handle($this->user($request), $transaction, $request->validated());
 
         return (new TransactionResource($model))->response()->setStatusCode($model->wasRecentlyCreated ? 201 : 200);
     }
@@ -81,9 +68,9 @@ class TransactionController extends ApiController
     /**
      * Delete a transaction. Deleting half of a transfer deletes both halves.
      */
-    public function destroy(Request $request, string $transaction): Response
+    public function destroy(Request $request, string $transaction, DeleteTransaction $delete): Response
     {
-        $this->user($request)->transactions()->where('client_id', $transaction)->firstOrFail()->delete();
+        $delete->handle($this->user($request), $transaction);
 
         return response()->noContent();
     }

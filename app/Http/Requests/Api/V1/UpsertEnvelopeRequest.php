@@ -2,23 +2,22 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Http\Requests\Api\V1\Concerns\ValidatesOwnedRecords;
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Actions\Tallora\UpsertEnvelope;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Rules live with the write, so the API and the web forms validate alike.
+ */
 class UpsertEnvelopeRequest extends FormRequest
 {
-    use ValidatesOwnedRecords;
-
     /**
-     * @return array<string, array<int, ValidationRule|string|object>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        return [
-            'categoryId' => ['required', 'string', $this->owned('categories')],
-            'budgetCents' => ['required', 'integer', 'between:0,'.self::MAX_CENTS],
-            'rollover' => ['sometimes', 'boolean'],
-        ];
+        $user = $this->user();
+
+        return UpsertEnvelope::rules($user instanceof User ? $user : null);
     }
 }

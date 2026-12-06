@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\DeleteAccount;
+use App\Actions\Tallora\UpsertAccount;
 use App\Http\Requests\Api\V1\UpsertAccountRequest;
 use App\Http\Resources\AccountResource;
 use Illuminate\Http\JsonResponse;
@@ -24,16 +26,9 @@ class AccountController extends ApiController
     /**
      * Create or replace the account with this app id.
      */
-    public function update(UpsertAccountRequest $request, string $account): JsonResponse
+    public function update(UpsertAccountRequest $request, string $account, UpsertAccount $upsert): JsonResponse
     {
-        $model = $this->user($request)->accounts()->firstOrNew(['client_id' => $account]);
-
-        $model->fill([
-            'name' => $request->validated('name'),
-            'kind' => $request->validated('kind'),
-            'opening_cents' => $request->validated('openingCents'),
-            'archived' => $request->boolean('archived'),
-        ])->save();
+        $model = $upsert->handle($this->user($request), $account, $request->validated());
 
         return (new AccountResource($model))->response()->setStatusCode($model->wasRecentlyCreated ? 201 : 200);
     }
@@ -41,17 +36,9 @@ class AccountController extends ApiController
     /**
      * Delete an account. One with transactions or bills must be archived instead.
      */
-    public function destroy(Request $request, string $account): Response
+    public function destroy(Request $request, string $account, DeleteAccount $delete): Response
     {
-        $model = $this->user($request)->accounts()->where('client_id', $account)->firstOrFail();
-
-        abort_if(
-            $model->transactions()->exists() || $model->billRules()->exists(),
-            409,
-            'This account has transactions or bills. Archive it instead.',
-        );
-
-        $model->delete();
+        $delete->handle($this->user($request), $account);
 
         return response()->noContent();
     }

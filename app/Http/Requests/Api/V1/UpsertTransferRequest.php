@@ -2,29 +2,22 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Http\Requests\Api\V1\Concerns\ValidatesOwnedRecords;
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Actions\Tallora\SaveTransfer;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Rules live with the write, so the API and the web forms validate alike.
+ */
 class UpsertTransferRequest extends FormRequest
 {
-    use ValidatesOwnedRecords;
-
     /**
-     * @return array<string, array<int, ValidationRule|string|object>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        return [
-            'date' => ['required', 'date_format:Y-m-d'],
-            'fromAccountId' => ['required', 'string', $this->owned('accounts')],
-            'toAccountId' => ['required', 'string', 'different:fromAccountId', $this->owned('accounts')],
-            // The magnitude moved; the halves are written as -amount and +amount.
-            'amountCents' => ['required', 'integer', 'between:1,'.self::MAX_CENTS],
-            'note' => ['nullable', 'string', 'max:2000'],
-            // The app ids of the outgoing and incoming halves.
-            'fromTransactionId' => ['required', 'string', 'max:64'],
-            'toTransactionId' => ['required', 'string', 'max:64', 'different:fromTransactionId'],
-        ];
+        $user = $this->user();
+
+        return SaveTransfer::rules($user instanceof User ? $user : null);
     }
 }

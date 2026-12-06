@@ -202,7 +202,7 @@ class LedgerApiTest extends TestCase
         $this->putJson('/api/v1/accounts/acc-old', ['name' => 'Old', 'kind' => 'cash', 'openingCents' => 0]);
 
         $backup = [
-            'app' => 'Tallora',
+            'app' => 'Kippan',
             'kind' => 'backup',
             'exportedAt' => '2026-12-06T00:00:00.000Z',
             'stores' => [

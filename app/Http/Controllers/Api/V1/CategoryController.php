@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\DeleteCategory;
+use App\Actions\Tallora\UpsertCategory;
 use App\Http\Requests\Api\V1\UpsertCategoryRequest;
 use App\Http\Resources\CategoryResource;
 use Illuminate\Http\JsonResponse;
@@ -24,15 +26,9 @@ class CategoryController extends ApiController
     /**
      * Create or replace the category with this app id.
      */
-    public function update(UpsertCategoryRequest $request, string $category): JsonResponse
+    public function update(UpsertCategoryRequest $request, string $category, UpsertCategory $upsert): JsonResponse
     {
-        $model = $this->user($request)->categories()->firstOrNew(['client_id' => $category]);
-
-        $model->fill([
-            'name' => $request->validated('name'),
-            'hue_index' => $request->validated('hueIndex'),
-            'is_income' => $request->boolean('isIncome'),
-        ])->save();
+        $model = $upsert->handle($this->user($request), $category, $request->validated());
 
         return (new CategoryResource($model))->response()->setStatusCode($model->wasRecentlyCreated ? 201 : 200);
     }
@@ -41,9 +37,9 @@ class CategoryController extends ApiController
      * Delete a category. Its transactions and bills become uncategorized and its
      * envelope is deleted with it.
      */
-    public function destroy(Request $request, string $category): Response
+    public function destroy(Request $request, string $category, DeleteCategory $delete): Response
     {
-        $this->user($request)->categories()->where('client_id', $category)->firstOrFail()->delete();
+        $delete->handle($this->user($request), $category);
 
         return response()->noContent();
     }

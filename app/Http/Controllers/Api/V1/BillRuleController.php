@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\DeleteBillRule;
+use App\Actions\Tallora\UpsertBillRule;
 use App\Http\Requests\Api\V1\UpsertBillRuleRequest;
 use App\Http\Resources\BillRuleResource;
 use Illuminate\Http\JsonResponse;
@@ -30,32 +32,16 @@ class BillRuleController extends ApiController
     /**
      * Create or replace the bill rule with this app id.
      */
-    public function update(UpsertBillRuleRequest $request, string $billRule): JsonResponse
+    public function update(UpsertBillRuleRequest $request, string $billRule, UpsertBillRule $upsert): JsonResponse
     {
-        $user = $this->user($request);
-        $model = $user->billRules()->firstOrNew(['client_id' => $billRule]);
-
-        $model->fill([
-            'name' => $request->validated('name'),
-            'amount_cents' => $request->validated('amountCents'),
-            'account_id' => $this->accountId($user, $request->validated('accountId')),
-            'category_id' => $this->categoryId($user, $request->validated('categoryId')),
-            'cadence' => $request->validated('cadence'),
-            'anchor_day' => $request->validated('anchorDay'),
-            'anchor_month' => $request->validated('anchorMonth', 1),
-            'starts_on' => $request->validated('startsOn'),
-            'ends_on' => $request->validated('endsOn'),
-            'paused' => $request->boolean('paused'),
-        ])->save();
-
-        $model->load(self::RELATIONS);
+        $model = $upsert->handle($this->user($request), $billRule, $request->validated());
 
         return (new BillRuleResource($model))->response()->setStatusCode($model->wasRecentlyCreated ? 201 : 200);
     }
 
-    public function destroy(Request $request, string $billRule): Response
+    public function destroy(Request $request, string $billRule, DeleteBillRule $delete): Response
     {
-        $this->user($request)->billRules()->where('client_id', $billRule)->firstOrFail()->delete();
+        $delete->handle($this->user($request), $billRule);
 
         return response()->noContent();
     }
