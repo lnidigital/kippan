@@ -5,6 +5,7 @@ use App\Livewire\LedgerComponent;
 use App\Tallora\Import\CsvFile;
 use App\Tallora\Import\Layout;
 use App\Tallora\Import\Review;
+use App\Tallora\Recurring\RecurringFinder;
 use App\Tallora\Format;
 use Flux\Flux;
 use Livewire\Attributes\Title;
@@ -119,6 +120,16 @@ new #[Title('Import')] class extends LedgerComponent {
         $this->ledgerChanged();
     }
 
+    /**
+     * How many repeating charges are waiting on the Recurring page.
+     */
+    public function recurringFound(): int
+    {
+        $dismissed = $this->user()->recurringDismissals()->pluck('key')->all();
+
+        return count((new RecurringFinder($this->ledger, $dismissed))->find());
+    }
+
     public function startOver(): void
     {
         $this->reset('file', 'rows', 'layout', 'savedLayout', 'showImported');
@@ -161,6 +172,16 @@ new #[Title('Import')] class extends LedgerComponent {
     <x-pages::settings.layout :heading="__('Import')" :subheading="__('Bring in a CSV of your account activity from your bank. You choose which rows to keep before anything is added, and an overlapping file never adds the same row twice.')" :wide="true">
         <div class="my-6 space-y-6">
             @if ($step === 'upload')
+                @if (($found = $this->recurringFound()) > 0)
+                    <flux:callout icon="arrow-path" color="sky" data-test="import-recurring">
+                        <flux:callout.heading>{{ __('Kippan spotted :count that repeat', ['count' => Format::plural($found, 'charge')]) }}</flux:callout.heading>
+                        <flux:callout.text>
+                            {{ __('Subscriptions and bills in your entries that are not on your Recurring list yet, or have changed price.') }}
+                            <flux:link :href="route('ledger.bills')" wire:navigate>{{ __('Review them') }}</flux:link>
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+
                 <div class="max-w-lg space-y-5">
                     <flux:select wire:model="accountId" :label="__('Account')" data-test="import-account">
                         @foreach ($ledger->liveAccounts() as $option)

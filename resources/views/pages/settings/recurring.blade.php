@@ -8,6 +8,8 @@ use App\Tallora\ClientId;
 use App\Tallora\Data\BillRule;
 use App\Tallora\Day;
 use App\Tallora\Format;
+use App\Tallora\Recurring\RecurringFinder;
+use App\Tallora\Recurring\Suggestion;
 use Flux\Flux;
 use Livewire\Attributes\Title;
 
@@ -115,6 +117,74 @@ new #[Title('Recurring')] class extends LedgerComponent {
 
         Flux::modal('rule')->close();
         Flux::toast(variant: 'success', text: $existing ? __('Rule saved.') : __('Rule added.'));
+        $this->ledgerChanged();
+    }
+
+    /**
+     * Charges that repeat in the entries, with no rule yet or a rule at an old price.
+     *
+     * @return list<Suggestion>
+     */
+    public function suggestions(): array
+    {
+        $dismissed = $this->user()->recurringDismissals()->pluck('key')->all();
+
+        return (new RecurringFinder($this->ledger, $dismissed))->find();
+    }
+
+    public function acceptSuggestion(string $key): void
+    {
+        $suggestion = collect($this->suggestions())->firstWhere('key', $key);
+
+        if ($suggestion === null) {
+            return;
+        }
+
+        if ($suggestion->kind === Suggestion::PRICE) {
+            $rule = $this->find((string) $suggestion->ruleId);
+
+            if ($rule === null) {
+                return;
+            }
+
+            (new UpsertBillRule)->handle($this->user(), $rule->id, [
+                'name' => $rule->name,
+                'amountCents' => $suggestion->amountCents,
+                'accountId' => $rule->accountId,
+                'categoryId' => $rule->categoryId,
+                'cadence' => $rule->cadence->value,
+                'anchorDay' => $rule->anchorDay,
+                'anchorMonth' => $rule->anchorMonth,
+                'startsOn' => Day::encode($rule->startsOn),
+                'endsOn' => $rule->endsOn ? Day::encode($rule->endsOn) : null,
+                'paused' => $rule->paused,
+            ]);
+
+            Flux::toast(variant: 'success', text: __(':name updated to :amount.', ['name' => $rule->name, 'amount' => Format::money(abs($suggestion->amountCents), $this->symbol())]));
+        } else {
+            (new UpsertBillRule)->handle($this->user(), ClientId::next('bill'), [
+                'name' => $suggestion->name,
+                'amountCents' => $suggestion->amountCents,
+                'accountId' => $suggestion->accountId,
+                'categoryId' => $suggestion->categoryId,
+                'cadence' => $suggestion->cadence->value,
+                'anchorDay' => $suggestion->anchorDay,
+                'anchorMonth' => $suggestion->anchorMonth,
+                // From the day after the last charge, so the ones already entered are not expected again.
+                'startsOn' => Day::encode(Day::plus($suggestion->lastDate, 1)),
+                'endsOn' => null,
+                'paused' => false,
+            ]);
+
+            Flux::toast(variant: 'success', text: __(':name added to Recurring.', ['name' => $suggestion->name]));
+        }
+
+        $this->ledgerChanged();
+    }
+
+    public function dismissSuggestion(string $key): void
+    {
+        $this->user()->recurringDismissals()->firstOrCreate(['key' => $key]);
         $this->ledgerChanged();
     }
 
@@ -260,6 +330,7 @@ new #[Title('Recurring')] class extends LedgerComponent {
         $accounts[] = $current;
     }
     $preview = $this->preview();
+    $suggestions = $this->suggestions();
 @endphp
 
 <section class="w-full">
@@ -267,6 +338,60 @@ new #[Title('Recurring')] class extends LedgerComponent {
 
     <x-pages::settings.layout :heading="__('Recurring')" :subheading="__('Rent, subscriptions and your salary. Kippan uses these to set aside bills from what is safe to spend and to project your balance. A rule never enters anything by itself.')" :wide="true">
         <div class="space-y-6">
+            @if ($suggestions !== [])
+                <section class="space-y-3" data-test="suggestions">
+                    <div>
+                        <flux:heading>{{ __('Found in your entries') }}</flux:heading>
+                        <flux:text class="text-sm">{{ __('These repeat at a steady interval. Add them so Kippan sets the money aside before it goes.') }}</flux:text>
+                    </div>
+
+                    @foreach ($suggestions as $suggestion)
+                        @php
+                            $cadenceText = match ($suggestion->cadence) {
+                                Cadence::Weekly => __('every :day', ['day' => $this->weekdays()[$suggestion->anchorDay - 1]]),
+                                Cadence::Monthly => __('monthly on the :day', ['day' => $this->ordinal($suggestion->anchorDay)]),
+                                Cadence::Yearly => __('every :month :day', ['month' => $this->months()[$suggestion->anchorMonth - 1], 'day' => $this->ordinal($suggestion->anchorDay)]),
+                            };
+                            $account = $ledger->account($suggestion->accountId)?->name ?? '';
+                        @endphp
+                        <flux:card class="flex items-center gap-4 py-3" wire:key="suggestion-{{ md5($suggestion->key) }}" data-test="suggestion">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="truncate font-medium">{{ $suggestion->name }}</span>
+                                    @if ($suggestion->kind === Suggestion::PRICE)
+                                        <flux:badge size="sm" color="amber">{{ __('Price changed') }}</flux:badge>
+                                    @elseif ($suggestion->priceChanged())
+                                        <flux:badge size="sm" color="amber">{{ __('New price') }}</flux:badge>
+                                    @endif
+                                </div>
+                                <div class="text-xs text-zinc-500 dark:text-zinc-400">
+                                    @if ($suggestion->kind === Suggestion::PRICE)
+                                        {{ __('Your rule says :old; the last charge, on :date, was :new.', ['old' => Format::money(abs($suggestion->previousCents ?? 0), $symbol), 'new' => Format::money(abs($suggestion->amountCents), $symbol), 'date' => Format::shortDate($suggestion->lastDate)]) }}
+                                    @else
+                                        {{ ucfirst($cadenceText) }} · {{ $account }} · {{ __(':count since :date', ['count' => Format::plural($suggestion->count, 'charge'), 'date' => Format::shortDate($suggestion->firstDate)]) }}
+                                        @if ($suggestion->priceChanged())
+                                            · {{ __('was :old', ['old' => Format::money(abs((int) $suggestion->previousCents), $symbol)]) }}
+                                        @endif
+                                        @if ($suggestion->nextDate)
+                                            · {{ __('next around :date', ['date' => Format::shortDate($suggestion->nextDate)]) }}
+                                        @endif
+                                    @endif
+                                </div>
+                            </div>
+                            <div @class(['font-semibold tabular-nums', 'text-[#B0483B] dark:text-[#E08A7C]' => $suggestion->amountCents < 0, 'text-[#2E8C7A] dark:text-[#6FC7B2]' => $suggestion->amountCents > 0])>
+                                {{ Format::money($suggestion->amountCents, $symbol, true) }}
+                            </div>
+                            <flux:button size="sm" variant="primary" wire:click="acceptSuggestion({{ \Illuminate\Support\Js::from($suggestion->key) }})" data-test="suggestion-accept">
+                                {{ $suggestion->kind === Suggestion::PRICE ? __('Update') : __('Add') }}
+                            </flux:button>
+                            <flux:button size="sm" variant="ghost" wire:click="dismissSuggestion({{ \Illuminate\Support\Js::from($suggestion->key) }})" data-test="suggestion-dismiss">
+                                {{ $suggestion->kind === Suggestion::PRICE ? __('Ignore') : __('Not recurring') }}
+                            </flux:button>
+                        </flux:card>
+                    @endforeach
+                </section>
+            @endif
+
             @if ($rules !== [])
                 <div class="flex items-baseline justify-between">
                     <flux:text>{{ __('Next 30 days, in and out') }}</flux:text>

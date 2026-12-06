@@ -105,6 +105,14 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * @return HasMany<RecurringDismissal, $this>
+     */
+    public function recurringDismissals(): HasMany
+    {
+        return $this->hasMany(RecurringDismissal::class);
+    }
+
+    /**
      * @return HasMany<ImportLayout, $this>
      */
     public function importLayouts(): HasMany
