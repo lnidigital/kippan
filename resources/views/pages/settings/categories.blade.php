@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Tallora\DeleteCategory;
+use App\Actions\Tallora\SeedStarterLedger;
 use App\Actions\Tallora\UpsertCategory;
 use App\Livewire\LedgerComponent;
 use App\Tallora\ClientId;
@@ -64,6 +65,17 @@ new #[Title('Categories')] class extends LedgerComponent {
         $this->ledgerChanged();
     }
 
+    /**
+     * The default categories, for a ledger that has none.
+     */
+    public function addDefaults(): void
+    {
+        if ((new SeedStarterLedger)->categoriesOnly($this->user())) {
+            Flux::toast(variant: 'success', text: __('Added :count categories. Rename or remove any you do not need.', ['count' => count(SeedStarterLedger::CATEGORIES)]));
+            $this->ledgerChanged();
+        }
+    }
+
     public function delete(): void
     {
         if ($this->categoryId === null) {
@@ -109,6 +121,24 @@ new #[Title('Categories')] class extends LedgerComponent {
 
     <x-pages::settings.layout :heading="__('Categories')" :subheading="__('A category is what an entry was for. Spending categories can each have an envelope on Budgets; income categories never count as spending.')" :wide="true">
         <div class="space-y-6">
+            @if ($ledger->categories() === [])
+                @php
+                    $defaults = array_map(fn ($c) => $c[0], SeedStarterLedger::CATEGORIES);
+                @endphp
+                <flux:callout icon="tag" data-test="category-defaults">
+                    <flux:callout.heading>{{ __('Start with the default categories?') }}</flux:callout.heading>
+                    <flux:callout.text>
+                        {{ __('You have no categories yet, so entries cannot be filed and Budgets has nothing to set an envelope on. Kippan can add a common set:') }}
+                        <span class="font-medium">{{ implode(', ', $defaults) }}</span>.
+                        {{ __('You can rename or remove any of them afterwards.') }}
+                    </flux:callout.text>
+                    <x-slot name="actions">
+                        <flux:button variant="primary" size="sm" wire:click="addDefaults" data-test="category-defaults-add">{{ __('Add default categories') }}</flux:button>
+                        <flux:button variant="ghost" size="sm" wire:click="create(false)">{{ __('I’ll make my own') }}</flux:button>
+                    </x-slot>
+                </flux:callout>
+            @endif
+
             @foreach ($groups as [$label, $list, $income])
                 <div>
                     <div class="mb-2 flex items-center justify-between">
