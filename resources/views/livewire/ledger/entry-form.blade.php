@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Tallora\ConvertToTransfer;
+use App\Actions\Tallora\PostComment;
 use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\DeleteTransfer;
 use App\Actions\Tallora\SaveTransfer;
@@ -18,7 +19,6 @@ use App\Tallora\Format;
 use App\Tallora\Ledger;
 use App\Tallora\LedgerRules;
 use App\Tallora\Mentions;
-use App\Notifications\MentionedInComment;
 use App\Tallora\Today;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +52,14 @@ new class extends Component {
     /** Showing an existing entry's details, before Edit is pressed. */
     public bool $viewing = false;
 
+    /**
+     * After an edit sets a category: other uncategorized entries with the
+     * same note, offered the same category.
+     *
+     * @var array{categoryId: string, category: string, note: string, ids: list<string>, message: string}|null
+     */
+    public ?array $sameNote = null;
+
     /** A comment being written in the details. */
     public string $comment = '';
 
@@ -81,7 +89,7 @@ new class extends Component {
         unset($this->ledger);
         $this->resetErrorBag();
         unset($this->comments);
-        $this->reset('editingId', 'transferId', 'viewing', 'comment', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
+        $this->reset('sameNote', 'editingId', 'transferId', 'viewing', 'comment', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
 
         $ledger = $this->ledger;
         $existing = $id === null ? null : $this->find($id);
@@ -160,6 +168,7 @@ new class extends Component {
         }
 
         $note = trim($this->note);
+        $categoryBefore = $this->editingId !== null ? $this->find($this->editingId)?->categoryId : null;
 
         try {
             if ($this->kind === 'transfer') {
@@ -226,7 +235,97 @@ new class extends Component {
             throw ValidationException::withMessages($this->fieldErrors($e->errors()));
         }
 
-        $this->finish($this->editingId === null ? __('Entry added.') : __('Entry saved.'));
+        $message = $this->editingId === null ? __('Entry added.') : __('Entry saved.');
+
+        if ($this->editingId !== null && $this->categoryId !== null && $this->categoryId !== $categoryBefore
+            && $this->offerSameNote($note, $message)) {
+            return;
+        }
+
+        $this->finish($message);
+    }
+
+    /**
+     * Whether other uncategorized entries share this entry's note; if so the
+     * dialog asks about them before closing.
+     */
+    private function offerSameNote(string $note, string $message): bool
+    {
+        $category = $this->ledger->category($this->categoryId);
+
+        if ($note === '' || $category === null) {
+            return false;
+        }
+
+        $key = mb_strtolower($note);
+        $ids = [];
+
+        foreach ($this->ledger->txns() as $t) {
+            if ($t->id !== $this->editingId
+                && $t->categoryId === null
+                && $t->transferId === null
+                && $t->kind->value === $this->kind
+                && mb_strtolower(trim($t->note)) === $key) {
+                $ids[] = $t->id;
+            }
+        }
+
+        if ($ids === []) {
+            return false;
+        }
+
+        $this->sameNote = ['categoryId' => $category->id, 'category' => $category->name, 'note' => $note, 'ids' => $ids, 'message' => $message];
+        $this->dispatch('ledger-changed');
+
+        return true;
+    }
+
+    /** Sets the offered entries to the same category, or leaves them. */
+    public function applySameNote(bool $apply): void
+    {
+        $offer = $this->sameNote;
+
+        if ($offer === null) {
+            return;
+        }
+
+        $this->sameNote = null;
+
+        if (! $apply) {
+            $this->finish($offer['message']);
+
+            return;
+        }
+
+        $user = $this->user();
+        $set = 0;
+
+        DB::transaction(function () use ($user, $offer, &$set) {
+            foreach ($offer['ids'] as $id) {
+                $t = $this->find($id);
+
+                // Skip anything changed since the question was asked.
+                if ($t === null || $t->categoryId !== null) {
+                    continue;
+                }
+
+                (new UpsertTransaction)->handle($user, $t->id, [
+                    'date' => Day::encode($t->date),
+                    'accountId' => $t->accountId,
+                    'amountCents' => $t->amountCents,
+                    'kind' => $t->kind->value,
+                    'categoryId' => $offer['categoryId'],
+                    'note' => $t->note,
+                    'isSample' => $t->isSample,
+                ]);
+                $set++;
+            }
+        });
+
+        $this->finish($offer['message'].' '.__(':entries more set to :category.', [
+            'entries' => Format::plural($set, 'entry', 'entries'),
+            'category' => $offer['category'],
+        ]));
     }
 
     /**
@@ -289,7 +388,7 @@ new class extends Component {
     public function addComment(): void
     {
         $this->comment = trim($this->comment);
-        $this->validate(['comment' => ['required', 'string', 'max:2000']], [], ['comment' => __('comment')]);
+        $this->validate(['comment' => ['required', 'string', 'max:'.PostComment::MAX_LENGTH]], [], ['comment' => __('comment')]);
 
         $transaction = $this->transaction();
 
@@ -297,32 +396,7 @@ new class extends Component {
             return;
         }
 
-        $author = $this->user();
-        $comment = $transaction->comments()->create(['user_id' => $author->id, 'body' => $this->comment]);
-        $mentioned = Mentions::in($this->comment, $this->others());
-
-        if ($mentioned->isNotEmpty()) {
-            // A question for someone: it waits on Today until it is answered.
-            $transaction->flagForLook($author);
-        } elseif ($transaction->needs_look_by !== null && $transaction->needs_look_by !== $author->id) {
-            // Someone else replied: that answers it.
-            $transaction->flagForLook(null);
-        }
-
-        $emailed = [];
-
-        foreach ($mentioned as $person) {
-            if ($person->mention_emails === false) {
-                continue;
-            }
-
-            try {
-                $person->notify(new MentionedInComment($comment));
-                $emailed[] = $person->name;
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
+        [, $emailed] = (new PostComment)->handle($this->user(), $transaction, $this->comment);
 
         if ($emailed !== []) {
             Flux::toast(text: __('Emailed :names.', ['names' => implode(', ', $emailed)]));
@@ -346,15 +420,6 @@ new class extends Component {
         $this->dispatch('ledger-changed');
     }
 
-    /**
-     * The other people in this organization: who can be mentioned.
-     *
-     * @return \Illuminate\Support\Collection<int, User>
-     */
-    private function others(): \Illuminate\Support\Collection
-    {
-        return $this->user()->organization()->users()->whereKeyNot($this->user()->id)->get();
-    }
 
     public function deleteComment(int $id): void
     {
@@ -548,6 +613,42 @@ new class extends Component {
 
 <div>
     <flux:modal name="entry" class="w-full max-w-lg" data-test="entry-modal">
+        @if ($sameNote)
+            @php
+                $others = array_values(array_filter(array_map(fn ($id) => $ledger->txn($id), array_slice($sameNote['ids'], 0, 5))));
+                $count = count($sameNote['ids']);
+            @endphp
+            <div class="space-y-5" data-test="same-note">
+                <div>
+                    <flux:heading size="lg">{{ __('Set the others too?') }}</flux:heading>
+                    <flux:text class="mt-2">
+                        {{ trans_choice('{1} 1 other uncategorized entry is also noted “:note”. Set it to :category too?|[2,*] :count other uncategorized entries are also noted “:note”. Set them to :category too?', $count, ['note' => $sameNote['note'], 'category' => $sameNote['category'], 'count' => $count]) }}
+                    </flux:text>
+                </div>
+
+                <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+                    @foreach ($others as $t)
+                        <x-ledger.row
+                            :title="Format::fullDate($t->date)"
+                            :subtitle="$ledger->account($t->accountId)?->name ?? ''"
+                            :cents="$t->amountCents"
+                            :symbol="$symbol"
+                        />
+                    @endforeach
+                    @if ($count > count($others))
+                        <flux:text class="py-2 text-xs">{{ __('and :count more', ['count' => $count - count($others)]) }}</flux:text>
+                    @endif
+                </flux:card>
+
+                <div class="flex items-center gap-2">
+                    <flux:spacer />
+                    <flux:button variant="ghost" wire:click="applySameNote(false)" data-test="same-note-no">{{ __('No, just this one') }}</flux:button>
+                    <flux:button variant="primary" wire:click="applySameNote(true)" data-test="same-note-yes">
+                        {{ trans_choice('{1} Set 1 more|[2,*] Set :count more', $count, ['count' => $count]) }}
+                    </flux:button>
+                </div>
+            </div>
+        @else
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">
                 @if ($viewingTransfer)
@@ -811,5 +912,6 @@ new class extends Component {
                 </div>
             @endif
         </form>
+        @endif
     </flux:modal>
 </div>
