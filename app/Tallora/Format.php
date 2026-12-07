@@ -131,7 +131,7 @@ class Format
     {
         return match ($kind) {
             AccountKind::Cash => 'Cash',
-            AccountKind::Checking => 'Current',
+            AccountKind::Checking => 'Checking',
             AccountKind::Savings => 'Savings',
             AccountKind::Card => 'Card',
         };
