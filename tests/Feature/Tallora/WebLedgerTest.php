@@ -150,6 +150,11 @@ class WebLedgerTest extends TestCase
         Livewire::test('ledger.entry-form')
             ->call('open', 'txn-s-002')
             ->assertSet('editingId', 'txn-s-002')
+            ->assertSet('viewing', true)
+            ->assertSee('Edit')
+            ->assertDontSee('data-test="entry-save"', false)
+            ->call('edit')
+            ->assertSet('viewing', false)
             ->assertSet('amount', '12.50')
             ->assertSet('kind', 'expense')
             ->set('amount', '20')
@@ -164,6 +169,57 @@ class WebLedgerTest extends TestCase
             ->assertDispatched('ledger-changed');
 
         $this->assertFalse($this->user->transactions()->where('client_id', 'txn-s-002')->exists());
+    }
+
+    public function test_an_entry_opens_as_its_details_and_cancel_goes_back_to_them(): void
+    {
+        Livewire::test('ledger.entry-form')
+            ->call('open', 'txn-s-002')
+            ->assertSee('data-test="entry-details"', false)
+            ->assertSee('−$12.50')
+            ->call('edit')
+            ->assertSee('data-test="entry-save"', false)
+            ->set('amount', '99')
+            ->call('cancelEdit')
+            ->assertSet('viewing', true)
+            ->assertSet('amount', '12.50');
+
+        $this->assertSame(-1250, $this->user->transactions()->where('client_id', 'txn-s-002')->sole()->amount_cents);
+
+        // A new entry goes straight to the form.
+        Livewire::test('ledger.entry-form')->call('open')->assertSet('viewing', false)->assertSee('data-test="entry-save"', false);
+    }
+
+    public function test_comments_can_be_added_to_an_entry_and_deleted(): void
+    {
+        $page = Livewire::test('ledger.entry-form')
+            ->call('open', 'txn-s-002')
+            ->call('addComment')
+            ->assertHasErrors('comment')
+            ->set('comment', "  Split with Sam,\nhe owes me half  ")
+            ->call('addComment')
+            ->assertHasNoErrors()
+            ->assertSet('comment', '')
+            ->assertSee('he owes me half');
+
+        $comment = $this->user->transactions()->where('client_id', 'txn-s-002')->sole()->comments()->sole();
+        $this->assertSame("Split with Sam,\nhe owes me half", $comment->body);
+        $this->assertSame($this->user->id, $comment->user_id);
+
+        // Reopening shows it; another user's attempt to delete it does nothing.
+        Livewire::test('ledger.entry-form')->call('open', 'txn-s-002')->assertSee('Split with Sam');
+
+        $other = User::factory()->create();
+        Livewire::actingAs($other)->test('ledger.entry-form')->call('deleteComment', $comment->id);
+        $this->assertModelExists($comment);
+
+        $this->actingAs($this->user);
+        $page->call('deleteComment', $comment->id)->assertDontSee('Split with Sam');
+        $this->assertModelMissing($comment);
+
+        // Deleting the entry takes its comments with it.
+        Livewire::test('ledger.entry-form')->call('open', 'txn-s-002')->set('comment', 'Again')->call('addComment')->call('delete');
+        $this->assertDatabaseCount('transaction_comments', 0);
     }
 
     public function test_a_transfer_is_added_as_a_pair_and_deleted_as_one(): void

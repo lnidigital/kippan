@@ -6,6 +6,7 @@ use App\Enums\TransactionKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -83,5 +84,13 @@ class Transaction extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return HasMany<TransactionComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(TransactionComment::class);
     }
 }

@@ -7,6 +7,8 @@ use App\Actions\Tallora\UpsertBillRule;
 use App\Enums\Cadence;
 use App\Actions\Tallora\UpsertTransaction;
 use App\Enums\TransactionKind;
+use App\Models\Transaction;
+use App\Models\TransactionComment;
 use App\Models\User;
 use App\Tallora\ClientId;
 use App\Tallora\Data\Txn;
@@ -31,6 +33,9 @@ use Livewire\Component;
  * entry. Saves through the same actions as the API, then announces
  * `ledger-changed` so the page under it works its figures out again.
  *
+ * An existing entry opens as its details first; Edit turns the dialog into
+ * the form.
+ *
  * Like the app, a transfer is entered as a pair and is not edited afterwards:
  * it can only be deleted, which removes both halves.
  */
@@ -40,6 +45,12 @@ new class extends Component {
 
     /** The transfer being shown, when the entry opened is half of one. */
     public ?string $transferId = null;
+
+    /** Showing an existing entry's details, before Edit is pressed. */
+    public bool $viewing = false;
+
+    /** A comment being written in the details. */
+    public string $comment = '';
 
     public string $kind = 'expense';
     public string $amount = '';
@@ -66,7 +77,8 @@ new class extends Component {
     {
         unset($this->ledger);
         $this->resetErrorBag();
-        $this->reset('editingId', 'transferId', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
+        unset($this->comments);
+        $this->reset('editingId', 'transferId', 'viewing', 'comment', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
 
         $ledger = $this->ledger;
         $existing = $id === null ? null : $this->find($id);
@@ -74,6 +86,7 @@ new class extends Component {
         if ($existing !== null) {
             $this->editingId = $existing->id;
             $this->transferId = $existing->transferId;
+            $this->viewing = true;
             $this->kind = $existing->kind->value;
             $this->amount = $this->decimal(abs($existing->amountCents));
             $this->date = Day::encode($existing->date);
@@ -240,6 +253,63 @@ new class extends Component {
         ];
     }
 
+    /**
+     * The entry's comments, oldest first.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, TransactionComment>
+     */
+    #[Computed]
+    public function comments(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->transaction()?->comments()->oldest()->oldest('id')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+    }
+
+    public function addComment(): void
+    {
+        $this->comment = trim($this->comment);
+        $this->validate(['comment' => ['required', 'string', 'max:2000']], [], ['comment' => __('comment')]);
+
+        $transaction = $this->transaction();
+
+        if ($transaction === null) {
+            return;
+        }
+
+        $transaction->comments()->create(['user_id' => $this->user()->id, 'body' => $this->comment]);
+
+        $this->reset('comment');
+        unset($this->comments);
+    }
+
+    public function deleteComment(int $id): void
+    {
+        TransactionComment::query()->where('user_id', $this->user()->id)->whereKey($id)->delete();
+
+        unset($this->comments);
+    }
+
+    /** From the details to the form. */
+    public function edit(): void
+    {
+        if ($this->editingId !== null && $this->transferId === null) {
+            $this->viewing = false;
+        }
+    }
+
+    /** Back from the form to the details, dropping what was typed. */
+    public function cancelEdit(): void
+    {
+        $id = $this->editingId;
+
+        if ($id === null) {
+            Flux::modal('entry')->close();
+
+            return;
+        }
+
+        $this->open($id);
+    }
+
     public function delete(): void
     {
         $user = $this->user();
@@ -276,6 +346,16 @@ new class extends Component {
     {
         /** @var User */
         return Auth::user();
+    }
+
+    /** The stored row behind the entry being shown, if it is one of the user's. */
+    private function transaction(): ?Transaction
+    {
+        if ($this->editingId === null) {
+            return null;
+        }
+
+        return $this->user()->transactions()->where('client_id', $this->editingId)->first();
     }
 
     private function find(string $id): ?Txn
@@ -385,6 +465,7 @@ new class extends Component {
     $categories = $this->pickableCategories();
     $isTransfer = $kind === 'transfer';
     $viewingTransfer = $transferId !== null;
+    $zone = auth()->user()->timezone ?: config('app.timezone');
 @endphp
 
 <div>
@@ -393,6 +474,8 @@ new class extends Component {
             <flux:heading size="lg">
                 @if ($viewingTransfer)
                     {{ __('Transfer') }}
+                @elseif ($viewing)
+                    {{ $note !== '' ? $note : ($ledger->category($categoryId)?->name ?? __('Entry')) }}
                 @elseif ($editingId)
                     {{ __('Edit entry') }}
                 @else
@@ -423,6 +506,72 @@ new class extends Component {
                     </flux:modal.close>
                     <flux:button variant="danger" wire:click="delete" wire:confirm="{{ __('Delete both sides of this transfer?') }}" data-test="entry-delete">
                         {{ __('Delete transfer') }}
+                    </flux:button>
+                </div>
+            @elseif ($viewing)
+                @php
+                    $cents = (int) round((float) $amount * 100);
+                    $rows = [
+                        __('Type') => $kind === 'income' ? __('Received') : __('Spent'),
+                        __('Date') => Format::fullDate(Day::parse($date)),
+                        __('Account') => $ledger->account($accountId)?->name ?? '—',
+                        __('Category') => $ledger->category($categoryId)?->name ?? __('Uncategorized'),
+                    ];
+                @endphp
+
+                <div data-test="entry-details">
+                    <div @class(['text-3xl font-bold tabular-nums', 'text-emerald-600 dark:text-emerald-400' => $kind === 'income'])>
+                        {{ ($kind === 'income' ? '+' : '−').Format::money($cents, $symbol) }}
+                    </div>
+
+                    <dl class="mt-4 divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+                        @foreach ($rows as $label => $value)
+                            <div class="flex justify-between gap-4 py-2">
+                                <dt class="text-zinc-500 dark:text-zinc-400">{{ $label }}</dt>
+                                <dd class="text-right font-medium">{{ $value }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </div>
+
+                <div class="space-y-3" data-test="entry-comments">
+                    <flux:heading size="sm">{{ __('Comments') }}</flux:heading>
+
+                    @if ($this->comments->isNotEmpty())
+                        <ul class="max-h-60 space-y-2 overflow-y-auto">
+                            @foreach ($this->comments as $c)
+                                <li class="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60" wire:key="comment-{{ $c->id }}" data-test="entry-comment">
+                                    <div class="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
+                                        <button type="button" class="hover:text-red-600" wire:click="deleteComment({{ $c->id }})" wire:confirm="{{ __('Delete this comment?') }}" data-test="entry-comment-delete">
+                                            {{ __('Delete') }}
+                                        </button>
+                                    </div>
+                                    <p class="mt-1 text-sm whitespace-pre-line break-words">{{ $c->body }}</p>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+
+                    <div class="flex items-end gap-2">
+                        <div class="flex-1">
+                            <flux:textarea wire:model="comment" rows="2" resize="none" :placeholder="__('Add a comment…')" x-on:keydown.meta.enter.prevent="$wire.addComment()" x-on:keydown.ctrl.enter.prevent="$wire.addComment()" data-test="entry-comment-input" />
+                        </div>
+                        <flux:button variant="filled" wire:click="addComment" data-test="entry-comment-add">{{ __('Post') }}</flux:button>
+                    </div>
+                    <flux:error name="comment" />
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <flux:button variant="ghost" icon="trash" wire:click="delete" wire:confirm="{{ __('Delete this entry?') }}" data-test="entry-delete">
+                        {{ __('Delete') }}
+                    </flux:button>
+                    <flux:spacer />
+                    <flux:modal.close>
+                        <flux:button variant="ghost">{{ __('Close') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button variant="primary" icon="pencil-square" wire:click="edit" data-test="entry-edit">
+                        {{ __('Edit') }}
                     </flux:button>
                 </div>
             @else
@@ -507,9 +656,13 @@ new class extends Component {
                         </flux:button>
                     @endif
                     <flux:spacer />
-                    <flux:modal.close>
-                        <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
-                    </flux:modal.close>
+                    @if ($editingId)
+                        <flux:button variant="ghost" wire:click="cancelEdit" data-test="entry-cancel">{{ __('Cancel') }}</flux:button>
+                    @else
+                        <flux:modal.close>
+                            <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                        </flux:modal.close>
+                    @endif
                     <flux:button type="submit" variant="primary" data-test="entry-save">
                         {{ $editingId ? __('Save') : __('Add') }}
                     </flux:button>
