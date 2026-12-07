@@ -65,9 +65,9 @@ new #[Title('Today')] class extends Component {
         <flux:card class="space-y-2" data-test="no-budget">
             <flux:heading size="lg">{{ __('No budget set yet') }}</flux:heading>
             <flux:text>
-                {{ __('Kippan works out what you can spend today from the envelopes you set for your categories.') }}
+                {{ __('Kippan works out what you can spend today from the budgets you set for your categories.') }}
             </flux:text>
-            <flux:button size="sm" :href="route('budgets')" wire:navigate data-test="set-up-envelopes">{{ __('Set up envelopes') }}</flux:button>
+            <flux:button size="sm" :href="route('budgets')" wire:navigate data-test="set-up-envelopes">{{ __('Set up budgets') }}</flux:button>
         </flux:card>
     @else
         @php($broke = $safe->perDayCents() <= 0)
@@ -116,13 +116,15 @@ new #[Title('Today')] class extends Component {
             <flux:heading class="mb-2">{{ __('Due today') }}</flux:heading>
             <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
                 @foreach ($dueToday as $occurrence)
-                    <x-ledger.row
-                        :title="$occurrence->rule->name"
-                        :subtitle="$occurrence->isOutflow() ? __('Not counted in today’s figure yet') : __('Expected in')"
-                        :cents="$occurrence->amountCents()"
-                        :symbol="$symbol"
-                        icon="calendar"
-                    />
+                    <button type="button" class="block w-full text-left" x-on:click="$dispatch('open-bill', { id: {{ \Illuminate\Support\Js::from($occurrence->rule->id) }} })" data-test="due-today-row">
+                        <x-ledger.row
+                            :title="$occurrence->rule->name"
+                            :subtitle="$occurrence->isOutflow() ? __('Not counted in today’s figure yet') : __('Expected in')"
+                            :cents="$occurrence->amountCents()"
+                            :symbol="$symbol"
+                            icon="calendar"
+                        />
+                    </button>
                 @endforeach
             </flux:card>
             <flux:text class="mt-2 text-xs">{{ __('Enter it as a transaction when it leaves the account.') }}</flux:text>
@@ -162,13 +164,15 @@ new #[Title('Today')] class extends Component {
                 </div>
                 <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
                     @forelse ($comingUp as $occurrence)
-                        <x-ledger.row
-                            :title="$occurrence->rule->name"
-                            :subtitle="Format::dayDate($occurrence->date).' · '.__('in :days', ['days' => Format::plural(\App\Tallora\Day::between($today, $occurrence->date), 'day')])"
-                            :cents="$occurrence->amountCents()"
-                            :symbol="$symbol"
-                            icon="arrow-path"
-                        />
+                        <button type="button" class="block w-full text-left" x-on:click="$dispatch('open-bill', { id: {{ \Illuminate\Support\Js::from($occurrence->rule->id) }} })" data-test="coming-up-row">
+                            <x-ledger.row
+                                :title="$occurrence->rule->name"
+                                :subtitle="Format::dayDate($occurrence->date).' · '.__('in :days', ['days' => Format::plural(\App\Tallora\Day::between($today, $occurrence->date), 'day')])"
+                                :cents="$occurrence->amountCents()"
+                                :symbol="$symbol"
+                                icon="arrow-path"
+                            />
+                        </button>
                     @empty
                         <flux:text class="py-4">{{ __('No recurring bills yet. Add rent, a subscription or your salary and Kippan starts projecting ahead.') }}</flux:text>
                     @endforelse
@@ -202,4 +206,5 @@ new #[Title('Today')] class extends Component {
     </div>
 
     <livewire:ledger.entry-form />
+    <livewire:ledger.bill-detail />
 </div>

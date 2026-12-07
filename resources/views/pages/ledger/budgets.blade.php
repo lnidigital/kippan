@@ -95,7 +95,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
         Flux::modal('envelope')->close();
         Flux::toast(variant: 'success', text: match (true) {
             $this->isGoal => $existing ? __('Goal saved.') : __('Goal added.'),
-            default => $existing ? __('Envelope saved.') : __('Envelope added.'),
+            default => $existing ? __('Budget saved.') : __('Budget added.'),
         });
         $this->ledgerChanged();
     }
@@ -109,7 +109,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
         (new DeleteEnvelope)->handle($this->user(), $this->envelopeId);
 
         Flux::modal('envelope')->close();
-        Flux::toast(text: __('Envelope removed. Spending in that category still shows in Activity.'));
+        Flux::toast(text: __('Budget removed. Spending in that category still shows in Activity.'));
         $this->ledgerChanged();
     }
 }; ?>
@@ -151,7 +151,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
 
         @if ($states !== [])
             <div class="text-right">
-                <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Left in the envelopes') }}</div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Left in your budgets') }}</div>
                 <div @class(['text-2xl font-bold tabular-nums', 'text-[#9B2C1E] dark:text-[#F0A093]' => $available - $spent < 0]) data-test="budgets-left">
                     {{ Format::money($available - $spent, $symbol) }}
                 </div>
@@ -164,8 +164,8 @@ new #[Title('Budgets')] class extends LedgerComponent {
 
     @if ($states === [])
         <flux:card class="space-y-2" data-test="no-envelopes">
-            <flux:heading size="lg">{{ __('No envelopes yet') }}</flux:heading>
-            <flux:text>{{ __('An envelope is one category’s allowance for the period. Pick a category below and give it an amount; Today then works out what is safe to spend each day.') }}</flux:text>
+            <flux:heading size="lg">{{ __('No budgets yet') }}</flux:heading>
+            <flux:text>{{ __('A budget is one category’s allowance for the period. Pick a category below and give it an amount; Today then works out what is safe to spend each day.') }}</flux:text>
         </flux:card>
     @else
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -365,7 +365,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
 
             <div class="flex items-center gap-2">
                 @if ($editing)
-                    <flux:button variant="ghost" icon="trash" wire:click="remove" wire:confirm="{{ __('Remove this envelope? Its entries stay in Activity.') }}" data-test="envelope-remove">
+                    <flux:button variant="ghost" icon="trash" wire:click="remove" wire:confirm="{{ __('Remove this budget? Its entries stay in Activity.') }}" data-test="envelope-remove">
                         {{ __('Remove') }}
                     </flux:button>
                 @endif
@@ -373,7 +373,7 @@ new #[Title('Budgets')] class extends LedgerComponent {
                 <flux:modal.close>
                     <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" data-test="envelope-save">{{ $editing ? __('Save') : ($isGoal ? __('Add goal') : __('Add envelope')) }}</flux:button>
+                <flux:button type="submit" variant="primary" data-test="envelope-save">{{ $editing ? __('Save') : ($isGoal ? __('Add goal') : __('Add budget')) }}</flux:button>
             </div>
         </form>
     </flux:modal>

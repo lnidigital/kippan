@@ -119,7 +119,7 @@ new #[Title('Categories')] class extends LedgerComponent {
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-pages::settings.layout :heading="__('Categories')" :subheading="__('A category is what an entry was for. Spending categories can each have an envelope on Budgets; income categories never count as spending.')" :wide="true">
+    <x-pages::settings.layout :heading="__('Categories')" :subheading="__('A category is what an entry was for. Spending categories can each have a budget on Budgets; income categories never count as spending.')" :wide="true">
         <div class="space-y-6">
             @if ($ledger->categories() === [])
                 @php
@@ -128,7 +128,7 @@ new #[Title('Categories')] class extends LedgerComponent {
                 <flux:callout icon="tag" data-test="category-defaults">
                     <flux:callout.heading>{{ __('Start with the default categories?') }}</flux:callout.heading>
                     <flux:callout.text>
-                        {{ __('You have no categories yet, so entries cannot be filed and Budgets has nothing to set an envelope on. Kippan can add a common set:') }}
+                        {{ __('You have no categories yet, so entries cannot be filed and there is nothing to budget for. Kippan can add a common set:') }}
                         <span class="font-medium">{{ implode(', ', $defaults) }}</span>.
                         {{ __('You can rename or remove any of them afterwards.') }}
                     </flux:callout.text>
@@ -182,7 +182,7 @@ new #[Title('Categories')] class extends LedgerComponent {
                 <div class="flex items-center gap-2">
                     @if ($categoryId)
                         <flux:button variant="ghost" icon="trash" wire:click="delete"
-                            wire:confirm="{{ $hasEnvelope ? __('Delete this category? Its entries stay, uncategorized, and its envelope is removed.') : __('Delete this category? Its entries stay, uncategorized.') }}"
+                            wire:confirm="{{ $hasEnvelope ? __('Delete this category? Its entries stay, uncategorized, and its budget is removed.') : __('Delete this category? Its entries stay, uncategorized.') }}"
                             data-test="category-delete">{{ __('Delete') }}</flux:button>
                     @endif
                     <flux:spacer />

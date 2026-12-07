@@ -43,7 +43,7 @@ class UpsertEnvelope
 
         if ($taken) {
             throw ValidationException::withMessages([
-                'categoryId' => ['This category already has an envelope.'],
+                'categoryId' => ['This category already has a budget.'],
             ]);
         }
 

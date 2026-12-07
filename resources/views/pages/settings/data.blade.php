@@ -20,7 +20,7 @@ new #[Title('Backup & data')] class extends LedgerComponent {
     /** The store names, in the order a summary lists them. */
     private const STORES = ['transactions', 'accounts', 'categories', 'envelopes', 'bills'];
 
-    private const SINGULAR = ['transactions' => 'transaction', 'accounts' => 'account', 'categories' => 'category', 'envelopes' => 'envelope', 'bills' => 'bill'];
+    private const SINGULAR = ['transactions' => 'transaction', 'accounts' => 'account', 'categories' => 'category', 'envelopes' => 'budget', 'bills' => 'bill'];
 
     /** @var TemporaryUploadedFile|null */
     public $file = null;
@@ -147,7 +147,7 @@ new #[Title('Backup & data')] class extends LedgerComponent {
         <div class="my-6 space-y-8">
             <div class="space-y-3">
                 <flux:heading size="sm">{{ __('Backup') }}</flux:heading>
-                <flux:text class="text-sm">{{ __('Everything in one file: accounts, categories, envelopes, recurring rules and all :entries.', ['entries' => Format::plural($entries, 'entry', 'entries')]) }}</flux:text>
+                <flux:text class="text-sm">{{ __('Everything in one file: accounts, categories, budgets, recurring rules and all :entries.', ['entries' => Format::plural($entries, 'entry', 'entries')]) }}</flux:text>
                 <flux:button icon="arrow-down-tray" :href="route('ledger.backup')" data-test="data-backup">{{ __('Download a backup') }}</flux:button>
             </div>
 
@@ -167,7 +167,7 @@ new #[Title('Backup & data')] class extends LedgerComponent {
 
             <div class="space-y-3">
                 <flux:heading size="sm">{{ __('Delete everything') }}</flux:heading>
-                <flux:text class="text-sm">{{ __('Removes every entry, account, category, envelope and rule from your account. Your sign-in stays.') }}</flux:text>
+                <flux:text class="text-sm">{{ __('Removes every entry, account, category, budget and rule from your account. Your sign-in stays.') }}</flux:text>
                 <flux:modal.trigger name="delete-everything">
                     <flux:button variant="danger" data-test="data-delete">{{ __('Delete everything') }}</flux:button>
                 </flux:modal.trigger>
