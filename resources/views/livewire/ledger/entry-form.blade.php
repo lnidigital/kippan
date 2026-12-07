@@ -249,6 +249,41 @@ new class extends Component {
      * Whether other uncategorized entries share this entry's note; if so the
      * dialog asks about them before closing.
      */
+    /**
+     * Earlier entries with the same note as the one being viewed, newest
+     * first: the last few times at this shop, say.
+     *
+     * @return list<Txn>
+     */
+    public function earlierSameNote(int $limit = 10): array
+    {
+        $key = mb_strtolower(trim($this->note));
+        $entry = $this->ledger->txn($this->editingId);
+
+        if ($key === '' || $entry === null) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($this->ledger->txns() as $t) {
+            if ($t->id === $entry->id
+                || $t->transferId !== null
+                || $t->date > $entry->date
+                || mb_strtolower(trim($t->note)) !== $key) {
+                continue;
+            }
+
+            $out[] = $t;
+
+            if (count($out) >= $limit) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     private function offerSameNote(string $note, string $message): bool
     {
         $category = $this->ledger->category($this->categoryId);
@@ -800,6 +835,33 @@ new class extends Component {
                         <flux:text class="text-xs">{{ __('Mention someone with @ to ask them: it shows under Needs a look on Today, and they get an email unless they turned those off.') }}</flux:text>
                     @endif
                 </div>
+
+                @php
+                    $earlier = $this->earlierSameNote();
+                @endphp
+                @if ($earlier !== [])
+                    <section data-test="entry-same-note">
+                        <div class="flex items-baseline justify-between">
+                            <flux:heading size="sm">{{ __('Earlier “:note”', ['note' => trim($note)]) }}</flux:heading>
+                            <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                {{ __(':count, averaging :avg', ['count' => Format::plural(count($earlier), 'entry', 'entries'), 'avg' => Format::money(intdiv(abs(array_sum(array_map(fn ($t) => $t->amountCents, $earlier))), count($earlier)), $symbol)]) }}
+                            </span>
+                        </div>
+                        <div class="mt-1 max-h-56 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
+                            @foreach ($earlier as $t)
+                                <button type="button" class="block w-full text-left" wire:key="same-{{ $t->id }}" wire:click="open(@js($t->id))" data-test="entry-same-note-row">
+                                    <x-ledger.row
+                                        :title="Format::fullDate($t->date)"
+                                        :subtitle="($ledger->account($t->accountId)?->name ?? '—').' · '.$ledger->categoryName($t->categoryId)"
+                                        :cents="$t->amountCents"
+                                        :symbol="$symbol"
+                                        :hue="$ledger->category($t->categoryId)?->hueIndex"
+                                    />
+                                </button>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
 
                 <div class="flex items-center gap-2">
                     <flux:button variant="ghost" icon="trash" wire:click="delete" wire:confirm="{{ __('Delete this entry?') }}" data-test="entry-delete">
