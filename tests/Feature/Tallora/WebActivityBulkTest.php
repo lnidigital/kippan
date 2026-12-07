@@ -107,6 +107,7 @@ class WebActivityBulkTest extends TestCase
     public function test_select_all_ticks_what_is_shown_and_a_new_filter_clears_the_ticks(): void
     {
         $page = Livewire::test('pages::ledger.activity')
+            ->call('toggleSelecting')
             ->set('filter', 'transfers')
             ->call('toggleShown');
 
@@ -117,6 +118,23 @@ class WebActivityBulkTest extends TestCase
 
         $page->call('toggleShown')->assertSet('selected', []);
         $page->call('toggleShown')->set('filter', 'all')->assertSet('selected', []);
+    }
+
+    public function test_checkboxes_only_show_after_select_is_pressed(): void
+    {
+        Livewire::test('pages::ledger.activity')
+            ->assertSee('data-test="activity-selecting"', false)
+            ->assertDontSee('data-test="activity-select"', false)
+            ->assertDontSee('data-test="bulk-bar"', false)
+            ->call('toggleSelecting')
+            ->assertSet('selecting', true)
+            ->assertSee('data-test="activity-select"', false)
+            ->assertSee('Select all shown')
+            ->set('selected', ['txn-s-002'])
+            ->call('toggleSelecting')
+            ->assertSet('selecting', false)
+            ->assertSet('selected', [])
+            ->assertDontSee('data-test="activity-select"', false);
     }
 
     public function test_another_users_entries_cannot_be_changed(): void

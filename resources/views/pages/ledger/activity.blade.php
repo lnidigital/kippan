@@ -2,6 +2,7 @@
 
 use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\DeleteTransfer;
+use App\Actions\Tallora\LinkTransfer;
 use App\Actions\Tallora\UpsertTransaction;
 use App\Enums\TransactionKind;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Tallora\Today;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -48,6 +50,9 @@ new #[Title('Activity')] class extends Component {
     public string $categoryId = '';
 
     public int $limit = self::PAGE;
+
+    /** Whether the checkboxes for changing several entries at once are showing. */
+    public bool $selecting = false;
 
     /** @var list<string> The app ids of the ticked entries. */
     public array $selected = [];
@@ -94,6 +99,13 @@ new #[Title('Activity')] class extends Component {
     public function clearSelection(): void
     {
         $this->reset('selected', 'bulkCategoryId', 'bulkAccountId');
+    }
+
+    /** Shows the checkboxes, or hides them and forgets the ticks. */
+    public function toggleSelecting(): void
+    {
+        $this->selecting = ! $this->selecting;
+        $this->clearSelection();
     }
 
     /**
@@ -143,6 +155,29 @@ new #[Title('Activity')] class extends Component {
     }
 
     /** Deletes the ticked entries; a ticked half of a transfer takes its partner with it. */
+    /**
+     * Joins the two ticked entries, money out of one account and the same
+     * amount into another, into a transfer.
+     */
+    public function bulkLink(): void
+    {
+        if (count($this->selected) !== 2) {
+            Flux::toast(variant: 'warning', text: __('Tick exactly two entries: the money out and the same amount in.'));
+
+            return;
+        }
+
+        try {
+            (new LinkTransfer)->handle($this->user(), $this->selected[0], $this->selected[1]);
+        } catch (ValidationException $e) {
+            Flux::toast(variant: 'warning', text: collect($e->errors())->flatten()->first() ?? __('Those two can’t be linked.'));
+
+            return;
+        }
+
+        $this->done(__('Linked as a transfer. Neither counts as spending or income now.'));
+    }
+
     public function bulkDelete(): void
     {
         $user = $this->user();
@@ -328,9 +363,16 @@ new #[Title('Activity')] class extends Component {
             <flux:text class="mt-1" data-test="match-count">{{ Format::plural($total, 'entry', 'entries') }}</flux:text>
         </div>
 
-        <flux:button variant="primary" icon="plus" x-on:click="$dispatch('open-entry')" data-test="add-entry">
-            {{ __('Add entry') }}
-        </flux:button>
+        <div class="flex items-center gap-2">
+            @if ($shown !== [] || $selecting)
+                <flux:button :variant="$selecting ? 'primary' : 'filled'" :icon="$selecting ? 'check' : 'check-circle'" wire:click="toggleSelecting" data-test="activity-selecting">
+                    {{ $selecting ? __('Done') : __('Select') }}
+                </flux:button>
+            @endif
+            <flux:button variant="primary" icon="plus" x-on:click="$dispatch('open-entry')" data-test="add-entry">
+                {{ __('Add entry') }}
+            </flux:button>
+        </div>
     </div>
 
     <div class="flex flex-wrap items-end gap-3">
@@ -367,9 +409,10 @@ new #[Title('Activity')] class extends Component {
         @if ($this->hasNarrowing())
             <flux:button size="sm" variant="ghost" wire:click="clearNarrowing" data-test="activity-clear">{{ __('Clear') }}</flux:button>
         @endif
+
     </div>
 
-    @if ($shown !== [])
+    @if ($selecting && $shown !== [])
         <div @class([
             'sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg px-3 py-2',
             'bg-zinc-900 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900' => $selectedCount > 0,
@@ -412,6 +455,10 @@ new #[Title('Activity')] class extends Component {
                     </select>
                     <flux:button size="sm" wire:click="bulkMoveAccount" data-test="bulk-account-apply">{{ __('Move') }}</flux:button>
 
+                    @if ($selectedCount === 2)
+                        <flux:button size="sm" icon="arrows-right-left" wire:click="bulkLink" data-test="bulk-link">{{ __('Link as transfer') }}</flux:button>
+                    @endif
+
                     <flux:button size="sm" variant="danger" icon="trash" wire:click="bulkDelete"
                         wire:confirm="{{ __('Delete :count? A ticked transfer is deleted with its other half. This cannot be undone.', ['count' => Format::plural($selectedCount, 'entry', 'entries')]) }}"
                         data-test="bulk-delete">{{ __('Delete') }}</flux:button>
@@ -438,9 +485,11 @@ new #[Title('Activity')] class extends Component {
             <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
                 @foreach ($day['entries'] as $txn)
                     <div class="flex items-center" wire:key="txn-{{ $txn->id }}">
-                    <label class="flex cursor-pointer items-center self-stretch ps-4 pe-1">
-                        <input type="checkbox" class="size-4 rounded" wire:model.live="selected" value="{{ $txn->id }}" aria-label="{{ __('Select') }}" data-test="activity-select">
-                    </label>
+                    @if ($selecting)
+                        <label class="flex cursor-pointer items-center self-stretch ps-4 pe-1">
+                            <input type="checkbox" class="size-4 rounded" wire:model.live="selected" value="{{ $txn->id }}" aria-label="{{ __('Select') }}" data-test="activity-select">
+                        </label>
+                    @endif
                     <button type="button" class="block min-w-0 flex-1 text-left" x-on:click="$dispatch('open-entry', { id: @js($txn->id) })" data-test="activity-row">
                         <x-ledger.row
                             :title="$txn->note !== '' ? $txn->note : ($txn->transferId ? __('Transfer') : $ledger->categoryName($txn->categoryId))"

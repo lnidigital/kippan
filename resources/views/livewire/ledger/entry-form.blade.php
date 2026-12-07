@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Tallora\ConvertToTransfer;
 use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\DeleteTransfer;
 use App\Actions\Tallora\SaveTransfer;
@@ -123,7 +124,15 @@ new class extends Component {
     {
         // A category from the other side of the ledger would be silently wrong.
         if ($value === 'transfer') {
-            $this->toAccountId ??= $this->otherAccount();
+            $original = $this->editingId === null ? null : $this->find($this->editingId);
+
+            if ($original !== null && $original->amountCents > 0) {
+                // Money received here: it arrived from somewhere else.
+                $this->toAccountId = $original->accountId;
+                $this->accountId = $this->otherAccount();
+            } else {
+                $this->toAccountId = $this->otherAccount();
+            }
 
             return;
         }
@@ -163,6 +172,17 @@ new class extends Component {
                 ], SaveTransfer::rules($user), [
                     'toAccountId.different' => __('Pick two different accounts.'),
                 ])->validate();
+
+                if ($this->editingId !== null) {
+                    unset($input['fromTransactionId'], $input['toTransactionId']);
+                    $here = $this->find($this->editingId)?->accountId;
+                    $there = $here === $input['fromAccountId'] ? $input['toAccountId'] : $input['fromAccountId'];
+
+                    (new ConvertToTransfer)->handle($user, $this->editingId, $input);
+                    $this->finish(__('Now a transfer. The other side was added to :account.', ['account' => $this->ledger->account($there)?->name ?? '']));
+
+                    return;
+                }
 
                 (new SaveTransfer)->handle($user, ClientId::next('xfer'), $input);
             } else {
@@ -578,9 +598,7 @@ new class extends Component {
                 <flux:radio.group wire:model.live="kind" variant="segmented" data-test="entry-kind">
                     <flux:radio value="expense" :label="__('Spent')" />
                     <flux:radio value="income" :label="__('Received')" />
-                    @unless ($editingId)
-                        <flux:radio value="transfer" :label="__('Transfer')" />
-                    @endunless
+                    <flux:radio value="transfer" :label="__('Transfer')" />
                 </flux:radio.group>
 
                 @if ($accounts === [] || (! $isTransfer && $categories === []))
@@ -630,6 +648,12 @@ new class extends Component {
                 @endunless
 
                 <flux:input wire:model="note" :label="__('Note')" :placeholder="__('Optional')" data-test="entry-note" />
+
+                @if ($isTransfer && $editingId)
+                    <flux:callout icon="arrows-right-left" data-test="entry-convert-note">
+                        <flux:callout.text>{{ __('Saving turns this entry into one side of a transfer and adds the other side to the second account. It stops counting as spending or income, and loses its category.') }}</flux:callout.text>
+                    </flux:callout>
+                @endif
 
                 @unless ($isTransfer)
                     <div class="space-y-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
