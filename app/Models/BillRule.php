@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * the ledger as transactions.
  *
  * @property int $id
- * @property int $user_id
+ * @property int $organization_id
  * @property string $client_id
  * @property string $name
  * @property int $amount_cents
@@ -51,11 +51,11 @@ class BillRule extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * @return BelongsTo<Organization, $this>
      */
-    public function user(): BelongsTo
+    public function organization(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Organization::class);
     }
 
     /**

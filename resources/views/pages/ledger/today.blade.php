@@ -23,7 +23,7 @@ new #[Title('Today')] class extends Component {
     #[Computed]
     public function symbol(): string
     {
-        return Auth::user()->currency_symbol;
+        return Auth::user()->organization()->currency_symbol;
     }
 
     /**
@@ -33,6 +33,12 @@ new #[Title('Today')] class extends Component {
     public function refreshLedger(): void
     {
         unset($this->ledger);
+    }
+
+    /** The "No budget set yet" card, closed for good. */
+    public function dismissNoBudget(): void
+    {
+        Auth::user()->dismiss('today.no-budget');
     }
 }; ?>
 
@@ -62,13 +68,16 @@ new #[Title('Today')] class extends Component {
 
     {{-- Safe to spend --}}
     @if ($safe === null)
-        <flux:card class="space-y-2" data-test="no-budget">
+        @unless (auth()->user()->hasDismissed('today.no-budget'))
+        <flux:card class="relative space-y-2" data-test="no-budget">
+            <flux:button size="sm" variant="subtle" icon="x-mark" class="absolute! end-3 top-3" wire:click="dismissNoBudget" :aria-label="__('Close')" data-test="no-budget-close" />
             <flux:heading size="lg">{{ __('No budget set yet') }}</flux:heading>
             <flux:text>
                 {{ __('Kippan works out what you can spend today from the budgets you set for your categories.') }}
             </flux:text>
             <flux:button size="sm" :href="route('budgets')" wire:navigate data-test="set-up-envelopes">{{ __('Set up budgets') }}</flux:button>
         </flux:card>
+        @endunless
     @else
         @php($broke = $safe->perDayCents() <= 0)
         <flux:card class="grid gap-8 md:grid-cols-2">

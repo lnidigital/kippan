@@ -29,7 +29,7 @@ class WebInsightsAndDataTest extends TestCase
         $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/cashflow_parity.json')), true, flags: JSON_THROW_ON_ERROR);
         $this->scenario = collect($fixture['scenarios'])->firstWhere('name', 'sample');
 
-        $this->user = User::factory()->create(['period_start_day' => $this->scenario['periodStartDay']]);
+        $this->user = User::factory()->withLedgerSettings($this->scenario['periodStartDay'])->create();
         $this->user->forceFill(['timezone' => 'UTC'])->save();
         (new RestoreBackup)->handle($this->user, $this->scenario['stores']);
 

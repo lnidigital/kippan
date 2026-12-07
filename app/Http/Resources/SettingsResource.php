@@ -2,12 +2,14 @@
 
 namespace App\Http\Resources;
 
-use App\Models\User;
+use App\Models\Organization;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin User
+ * An organization's period and currency.
+ *
+ * @mixin Organization
  */
 class SettingsResource extends JsonResource
 {

@@ -281,7 +281,7 @@ new class extends Component {
     #[Computed]
     public function comments(): \Illuminate\Database\Eloquent\Collection
     {
-        return $this->transaction()?->comments()->oldest()->oldest('id')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+        return $this->transaction()?->comments()->with('user:id,name')->oldest()->oldest('id')->get() ?? new \Illuminate\Database\Eloquent\Collection;
     }
 
     public function addComment(): void
@@ -394,7 +394,7 @@ new class extends Component {
      */
     private function cents(): ?int
     {
-        $cents = Format::parseCents($this->amount, $this->user()->currency_symbol);
+        $cents = Format::parseCents($this->amount, $this->user()->organization()->currency_symbol);
 
         return $cents !== null && $cents > 0 ? $cents : null;
     }
@@ -475,7 +475,7 @@ new class extends Component {
 
 @php
     $ledger = $this->ledger;
-    $symbol = auth()->user()->currency_symbol;
+    $symbol = auth()->user()->organization()->currency_symbol;
     $accounts = $ledger->liveAccounts();
     // An entry on an archived account keeps that account on offer while it is edited.
     $current = $ledger->account($accountId);
@@ -562,10 +562,12 @@ new class extends Component {
                             @foreach ($this->comments as $c)
                                 <li class="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60" wire:key="comment-{{ $c->id }}" data-test="entry-comment">
                                     <div class="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
+                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">@if ($c->user_id !== auth()->id())<span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $c->user?->name ?? __('Someone') }}</span> · @endif{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
+                                        @if ($c->user_id === auth()->id())
                                         <button type="button" class="hover:text-red-600" wire:click="deleteComment({{ $c->id }})" wire:confirm="{{ __('Delete this comment?') }}" data-test="entry-comment-delete">
                                             {{ __('Delete') }}
                                         </button>
+                                        @endif
                                     </div>
                                     <p class="mt-1 text-sm whitespace-pre-line break-words">{{ $c->body }}</p>
                                 </li>

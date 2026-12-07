@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * from transactions, never stored here.
  *
  * @property int $id
- * @property int $user_id
+ * @property int $organization_id
  * @property string $client_id
  * @property int $category_id
  * @property int $budget_cents
@@ -41,11 +41,11 @@ class Envelope extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * @return BelongsTo<Organization, $this>
      */
-    public function user(): BelongsTo
+    public function organization(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Organization::class);
     }
 
     /**

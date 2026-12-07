@@ -47,7 +47,7 @@ abstract class LedgerComponent extends Component
 
     protected function symbol(): string
     {
-        return $this->user()->currency_symbol;
+        return $this->user()->organization()->currency_symbol;
     }
 
     /**

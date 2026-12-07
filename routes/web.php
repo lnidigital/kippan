@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Tallora\ExportController;
+use App\Http\Controllers\Tallora\InvitationController;
+use App\Http\Controllers\Tallora\SwitchOrganizationController;
 use App\Http\Controllers\Tallora\TimezoneController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,10 +24,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/ledger', 'pages::settings.ledger')->name('ledger.settings');
     Route::livewire('settings/import', 'pages::settings.import')->name('ledger.import');
     Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
+    Route::livewire('settings/organizations', 'pages::settings.organizations')->name('ledger.organizations');
+    Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->whereNumber('organization')->name('organizations.switch');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');
 
     Route::post('timezone', TimezoneController::class)->name('timezone');
 });
+
+// Signed in, but not necessarily verified: a newly registered invitee can join straight away.
+Route::get('invitations/{token}', InvitationController::class)->middleware('auth')->name('invitations.accept');
 
 require __DIR__.'/settings.php';

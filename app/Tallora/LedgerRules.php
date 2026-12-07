@@ -22,7 +22,7 @@ final class LedgerRules
      */
     public static function owned(?User $user, string $table): Exists
     {
-        return Rule::exists($table, 'client_id')->where('user_id', $user->id ?? 0);
+        return Rule::exists($table, 'client_id')->where('organization_id', $user?->organization()->id ?? 0);
     }
 
     /**

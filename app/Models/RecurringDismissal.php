@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
  * A recurring-charge suggestion the user turned down.
  *
  * @property int $id
- * @property int $user_id
+ * @property int $organization_id
  * @property string $key
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -20,10 +20,10 @@ use Illuminate\Support\Carbon;
 class RecurringDismissal extends Model
 {
     /**
-     * @return BelongsTo<User, $this>
+     * @return BelongsTo<Organization, $this>
      */
-    public function user(): BelongsTo
+    public function organization(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Organization::class);
     }
 }

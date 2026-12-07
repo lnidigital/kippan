@@ -26,7 +26,7 @@ class WebActivityBulkTest extends TestCase
         $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/cashflow_parity.json')), true, flags: JSON_THROW_ON_ERROR);
         $scenario = collect($fixture['scenarios'])->firstWhere('name', 'sample');
 
-        $this->user = User::factory()->create(['period_start_day' => $scenario['periodStartDay']]);
+        $this->user = User::factory()->withLedgerSettings($scenario['periodStartDay'])->create();
         $this->user->forceFill(['timezone' => 'UTC'])->save();
         (new RestoreBackup)->handle($this->user, $scenario['stores']);
 

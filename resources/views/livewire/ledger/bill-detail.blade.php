@@ -57,7 +57,7 @@ new class extends Component {
 
 @php
     $ledger = $this->ledger;
-    $symbol = auth()->user()->currency_symbol;
+    $symbol = auth()->user()->organization()->currency_symbol;
     $rule = $this->rule();
     $history = new RuleHistory($ledger);
     $charges = $rule ? $history->charges($rule) : [];

@@ -28,7 +28,7 @@ class RecurringSuggestionsTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['period_start_day' => 1]);
+        $this->user = User::factory()->withLedgerSettings(1)->create();
         $this->user->forceFill(['timezone' => 'UTC'])->save();
         (new UpsertAccount)->handle($this->user, 'acc-card', ['name' => 'Chase Freedom', 'kind' => 'card', 'openingCents' => 0]);
         (new UpsertAccount)->handle($this->user, 'acc-chk', ['name' => 'Checking', 'kind' => 'checking', 'openingCents' => 0]);

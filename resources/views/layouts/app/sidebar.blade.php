@@ -10,6 +10,26 @@
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
+            @php($workingIn = auth()->user()->organization())
+            <flux:dropdown class="px-1" data-test="org-switcher">
+                <flux:button variant="subtle" icon="building-office-2" icon:trailing="chevron-up-down" class="w-full justify-start! truncate">
+                    {{ $workingIn->name }}
+                </flux:button>
+                <flux:menu class="min-w-56">
+                    <flux:menu.heading>{{ __('Organizations') }}</flux:menu.heading>
+                    @foreach (auth()->user()->organizations()->orderBy('organization_user.id')->get() as $organization)
+                        <form method="POST" action="{{ route('organizations.switch', $organization->id) }}">
+                            @csrf
+                            <flux:menu.item type="submit" :icon="$organization->id === $workingIn->id ? 'check' : null" class="w-full" data-test="org-switch-item">
+                                {{ $organization->name }}
+                            </flux:menu.item>
+                        </form>
+                    @endforeach
+                    <flux:menu.separator />
+                    <flux:menu.item icon="cog-6-tooth" :href="route('ledger.organizations')" wire:navigate>{{ __('Manage organizations') }}</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
+
             <flux:sidebar.nav>
                 <flux:sidebar.group class="grid">
                     <flux:sidebar.item icon="sun" :href="route('today')" :current="request()->routeIs('today')" wire:navigate data-test="nav-today">

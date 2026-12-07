@@ -129,7 +129,7 @@ class RestoreBackup
             $user->accounts()->delete();
 
             $now = Carbon::now();
-            $row = fn (array $values) => $values + ['user_id' => $user->id, 'created_at' => $now, 'updated_at' => $now];
+            $row = fn (array $values) => $values + ['organization_id' => $user->organization()->id, 'created_at' => $now, 'updated_at' => $now];
 
             $this->insert('accounts', array_map(fn (array $item) => $row([
                 'client_id' => $item['id'],

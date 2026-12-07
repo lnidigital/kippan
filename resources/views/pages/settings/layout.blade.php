@@ -8,6 +8,7 @@
                 <flux:navlist.item :href="route('ledger.settings')" :current="request()->routeIs('ledger.settings')" wire:navigate data-test="nav-ledger-settings">{{ __('Period & currency') }}</flux:navlist.item>
                 <flux:navlist.item :href="route('ledger.import')" :current="request()->routeIs('ledger.import')" wire:navigate data-test="nav-import">{{ __('Import') }}</flux:navlist.item>
                 <flux:navlist.item :href="route('ledger.data')" :current="request()->routeIs('ledger.data')" wire:navigate data-test="nav-data">{{ __('Backup & data') }}</flux:navlist.item>
+                <flux:navlist.item :href="route('ledger.organizations')" :current="request()->routeIs('ledger.organizations')" wire:navigate data-test="nav-organizations">{{ __('Organizations') }}</flux:navlist.item>
             </flux:navlist.group>
             <flux:navlist.group :heading="__('You')" class="mt-4">
                 <flux:navlist.item :href="route('profile.edit')" wire:navigate>{{ __('Profile') }}</flux:navlist.item>

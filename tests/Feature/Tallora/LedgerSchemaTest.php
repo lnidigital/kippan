@@ -45,8 +45,8 @@ class LedgerSchemaTest extends TestCase
     {
         $user = User::factory()->create()->fresh();
 
-        $this->assertSame('$', $user?->currency_symbol);
-        $this->assertSame(1, $user?->period_start_day);
+        $this->assertSame('$', $user?->organization()->currency_symbol);
+        $this->assertSame(1, $user?->organization()->period_start_day);
     }
 
     public function test_records_cast_to_enums_and_dates(): void

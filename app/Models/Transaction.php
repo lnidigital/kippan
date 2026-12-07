@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * account; the two halves of a transfer share a transfer_id.
  *
  * @property int $id
- * @property int $user_id
+ * @property int $organization_id
  * @property string $client_id
  * @property Carbon $date
  * @property int $account_id
@@ -43,7 +43,7 @@ class Transaction extends Model
             }
 
             static::query()
-                ->where('user_id', $transaction->user_id)
+                ->where('organization_id', $transaction->organization_id)
                 ->where('transfer_id', $transaction->transfer_id)
                 ->delete();
         });
@@ -63,11 +63,11 @@ class Transaction extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * @return BelongsTo<Organization, $this>
      */
-    public function user(): BelongsTo
+    public function organization(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Organization::class);
     }
 
     /**

@@ -37,6 +37,17 @@ class UserFactory extends Factory
     }
 
     /**
+     * Sets the user's first organization's budget period start day.
+     */
+    public function withLedgerSettings(int $periodStartDay = 1, string $currencySymbol = '$'): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->organization()->update([
+            'period_start_day' => $periodStartDay,
+            'currency_symbol' => $currencySymbol,
+        ]));
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

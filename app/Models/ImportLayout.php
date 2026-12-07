@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * it so the next file from that bank imports without questions.
  *
  * @property int $id
- * @property int $user_id
+ * @property int $organization_id
  * @property string $signature
  * @property string $name
  * @property array<string, mixed> $layout
@@ -33,10 +33,10 @@ class ImportLayout extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * @return BelongsTo<Organization, $this>
      */
-    public function user(): BelongsTo
+    public function organization(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Organization::class);
     }
 }

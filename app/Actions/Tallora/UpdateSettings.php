@@ -2,6 +2,7 @@
 
 namespace App\Actions\Tallora;
 
+use App\Models\Organization;
 use App\Models\User;
 
 /**
@@ -25,13 +26,15 @@ class UpdateSettings
     /**
      * @param  array<string, mixed>  $input  Validated against {@see rules()}.
      */
-    public function handle(User $user, array $input): User
+    public function handle(User $user, array $input): Organization
     {
-        $user->forceFill([
-            'currency_symbol' => $input['currencySymbol'] ?? $user->currency_symbol,
-            'period_start_day' => $input['periodStartDay'] ?? $user->period_start_day,
+        $organization = $user->organization();
+
+        $organization->forceFill([
+            'currency_symbol' => $input['currencySymbol'] ?? $organization->currency_symbol,
+            'period_start_day' => $input['periodStartDay'] ?? $organization->period_start_day,
         ])->save();
 
-        return $user;
+        return $organization;
     }
 }

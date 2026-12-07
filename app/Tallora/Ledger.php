@@ -39,7 +39,7 @@ final class Ledger
 
     public static function forUser(User $user, DateTimeImmutable $today): self
     {
-        return new self(LedgerData::forUser($user), $user->period_start_day, Day::only($today));
+        return new self(LedgerData::forUser($user), $user->organization()->period_start_day, Day::only($today));
     }
 
     // ── Reference data ──────────────────────────────────────────────────────

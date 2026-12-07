@@ -25,7 +25,7 @@ class WebSetupTest extends TestCase
         $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/cashflow_parity.json')), true, flags: JSON_THROW_ON_ERROR);
         $scenario = collect($fixture['scenarios'])->firstWhere('name', 'sample');
 
-        $this->user = User::factory()->create(['period_start_day' => $scenario['periodStartDay']]);
+        $this->user = User::factory()->withLedgerSettings($scenario['periodStartDay'])->create();
         $this->user->forceFill(['timezone' => 'UTC'])->save();
         (new RestoreBackup)->handle($this->user, $scenario['stores']);
 
@@ -215,8 +215,8 @@ class WebSetupTest extends TestCase
             ->assertHasNoErrors();
 
         $this->user->refresh();
-        $this->assertSame(25, $this->user->period_start_day);
-        $this->assertSame('£', $this->user->currency_symbol);
+        $this->assertSame(25, $this->user->organization()->refresh()->period_start_day);
+        $this->assertSame('£', $this->user->organization()->currency_symbol);
 
         $this->get(route('ledger.settings'))->assertSee('25 August 2026 to 24 September 2026');
         $this->get(route('today'))->assertSee('£');

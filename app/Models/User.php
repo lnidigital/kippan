@@ -7,7 +7,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -23,9 +25,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
- * @property string $currency_symbol
- * @property int $period_start_day
  * @property string|null $timezone
+ * @property int|null $current_organization_id
+ * @property list<string>|null $dismissed_notices
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -40,15 +42,35 @@ class User extends Authenticatable implements PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    /**
-     * Defaults matching the database, so a user created in this request has them too.
-     *
-     * @var array<string, mixed>
-     */
-    protected $attributes = [
-        'currency_symbol' => '$',
-        'period_start_day' => 1,
-    ];
+    /** The organization this request works on, when it isn't the one last chosen (the phone app's). */
+    private ?Organization $requestOrganization = null;
+
+    /** The organization last worked out, and the choice it was worked out for. */
+    private ?Organization $resolvedOrganization = null;
+
+    private ?int $resolvedFor = null;
+
+    protected static function booted(): void
+    {
+        // Everyone has a ledger of their own from the start.
+        static::created(function (User $user): void {
+            $user->createOrganization(__('Personal'));
+        });
+
+        // An organization they own goes with them, unless others share it: then the
+        // member who joined first becomes its owner.
+        static::deleting(function (User $user): void {
+            foreach ($user->organizations()->wherePivot('role', Organization::OWNER)->get() as $organization) {
+                $heir = $organization->users()->whereKeyNot($user->id)->orderBy('organization_user.id')->first();
+
+                if ($heir === null) {
+                    $organization->delete();
+                } else {
+                    $organization->users()->updateExistingPivot($heir->id, ['role' => Organization::OWNER]);
+                }
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -60,72 +82,183 @@ class User extends Authenticatable implements PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'period_start_day' => 'integer',
+            'dismissed_notices' => 'array',
         ];
     }
 
     /**
-     * @return HasMany<Account, $this>
+     * @return BelongsToMany<Organization, $this, Pivot, 'membership'>
+     */
+    public function organizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class)->withPivot('role')->withTimestamps()->as('membership');
+    }
+
+    /**
+     * The organization whose ledger this user is working on: the one set for
+     * this request, else the one they last chose, else their first.
+     */
+    public function organization(): Organization
+    {
+        if ($this->requestOrganization !== null) {
+            return $this->requestOrganization;
+        }
+
+        if ($this->resolvedOrganization !== null && $this->resolvedFor === $this->current_organization_id) {
+            return $this->resolvedOrganization;
+        }
+
+        $organization = ($this->current_organization_id !== null
+            ? $this->organizations()->whereKey($this->current_organization_id)->first()
+            : null) ?? $this->firstOrganization();
+
+        $this->resolvedFor = $this->current_organization_id;
+
+        return $this->resolvedOrganization = $organization;
+    }
+
+    /**
+     * The organization they have had longest, owned before shared: the
+     * phone app works on this one.
+     */
+    public function firstOrganization(): Organization
+    {
+        return $this->organizations()
+            ->orderByRaw('case when organization_user.role = ? then 0 else 1 end', [Organization::OWNER])
+            ->orderBy('organization_user.id')
+            ->first() ?? $this->createOrganization(__('Personal'));
+    }
+
+    /**
+     * Works on $organization for the rest of this request only.
+     */
+    public function useOrganization(Organization $organization): static
+    {
+        $this->requestOrganization = $organization;
+
+        return $this;
+    }
+
+    /**
+     * Makes $organization the one they work on from now on. They must belong to it.
+     */
+    public function switchOrganization(Organization $organization): void
+    {
+        abort_unless($this->belongsToOrganization($organization), 403);
+
+        $this->forceFill(['current_organization_id' => $organization->id])->save();
+        $this->resolvedOrganization = $organization;
+        $this->resolvedFor = $organization->id;
+    }
+
+    public function belongsToOrganization(Organization $organization): bool
+    {
+        return $this->organizations()->whereKey($organization->id)->exists();
+    }
+
+    /**
+     * A new organization owned by this user, which becomes the one they work on.
+     */
+    public function createOrganization(string $name): Organization
+    {
+        $organization = Organization::create(['name' => $name]);
+        $organization->users()->attach($this->id, ['role' => Organization::OWNER]);
+        $this->switchOrganization($organization);
+
+        return $organization;
+    }
+
+    /**
+     * The working organization's accounts.
+     *
+     * @return HasMany<Account, Organization>
      */
     public function accounts(): HasMany
     {
-        return $this->hasMany(Account::class);
+        return $this->organization()->accounts();
     }
 
     /**
-     * @return HasMany<Category, $this>
+     * The working organization's categories.
+     *
+     * @return HasMany<Category, Organization>
      */
     public function categories(): HasMany
     {
-        return $this->hasMany(Category::class);
+        return $this->organization()->categories();
     }
 
     /**
-     * @return HasMany<Envelope, $this>
+     * The working organization's envelopes.
+     *
+     * @return HasMany<Envelope, Organization>
      */
     public function envelopes(): HasMany
     {
-        return $this->hasMany(Envelope::class);
+        return $this->organization()->envelopes();
     }
 
     /**
-     * @return HasMany<BillRule, $this>
+     * The working organization's billRules.
+     *
+     * @return HasMany<BillRule, Organization>
      */
     public function billRules(): HasMany
     {
-        return $this->hasMany(BillRule::class);
+        return $this->organization()->billRules();
     }
 
     /**
-     * @return HasMany<Transaction, $this>
+     * The working organization's transactions.
+     *
+     * @return HasMany<Transaction, Organization>
      */
     public function transactions(): HasMany
     {
-        return $this->hasMany(Transaction::class);
+        return $this->organization()->transactions();
     }
 
     /**
-     * @return HasMany<RecurringDismissal, $this>
+     * The working organization's recurringDismissals.
+     *
+     * @return HasMany<RecurringDismissal, Organization>
      */
     public function recurringDismissals(): HasMany
     {
-        return $this->hasMany(RecurringDismissal::class);
+        return $this->organization()->recurringDismissals();
     }
 
     /**
-     * @return HasMany<DeletedImport, $this>
+     * The working organization's deletedImports.
+     *
+     * @return HasMany<DeletedImport, Organization>
      */
     public function deletedImports(): HasMany
     {
-        return $this->hasMany(DeletedImport::class);
+        return $this->organization()->deletedImports();
     }
 
     /**
-     * @return HasMany<ImportLayout, $this>
+     * The working organization's importLayouts.
+     *
+     * @return HasMany<ImportLayout, Organization>
      */
     public function importLayouts(): HasMany
     {
-        return $this->hasMany(ImportLayout::class);
+        return $this->organization()->importLayouts();
+    }
+
+    public function hasDismissed(string $notice): bool
+    {
+        return in_array($notice, $this->dismissed_notices ?? [], true);
+    }
+
+    /** Closes a hint for good. */
+    public function dismiss(string $notice): void
+    {
+        if (! $this->hasDismissed($notice)) {
+            $this->forceFill(['dismissed_notices' => [...($this->dismissed_notices ?? []), $notice]])->save();
+        }
     }
 
     /**

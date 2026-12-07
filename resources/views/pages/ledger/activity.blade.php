@@ -348,7 +348,7 @@ new #[Title('Activity')] class extends Component {
 
 @php
     $ledger = $this->ledger;
-    $symbol = auth()->user()->currency_symbol;
+    $symbol = auth()->user()->organization()->currency_symbol;
     $total = count($this->matching);
     $days = $this->days();
     $selectedCount = count($selected);

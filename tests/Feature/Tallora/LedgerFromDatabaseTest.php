@@ -40,7 +40,7 @@ class LedgerFromDatabaseTest extends TestCase
         $scenario = collect($fixture['scenarios'])->firstWhere('name', $name);
         $expected = $scenario['expected'];
 
-        $user = User::factory()->create(['period_start_day' => $scenario['periodStartDay']]);
+        $user = User::factory()->withLedgerSettings($scenario['periodStartDay'])->create();
         (new RestoreBackup)->handle($user, $scenario['stores']);
 
         $fromFile = LedgerData::fromStores($scenario['stores']);

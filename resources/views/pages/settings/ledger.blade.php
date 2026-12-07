@@ -20,8 +20,8 @@ new #[Title('Period & currency')] class extends LedgerComponent {
 
     public function mount(): void
     {
-        $this->periodStartDay = $this->user()->period_start_day;
-        $this->currencySymbol = $this->user()->currency_symbol;
+        $this->periodStartDay = $this->user()->organization()->period_start_day;
+        $this->currencySymbol = $this->user()->organization()->currency_symbol;
     }
 
     public function save(): void
