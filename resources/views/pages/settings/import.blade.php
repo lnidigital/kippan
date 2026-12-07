@@ -86,7 +86,7 @@ new #[Title('Import')] class extends LedgerComponent {
     {
         $layout = Layout::fromArray($this->layout);
         $this->layout = $layout->toArray();
-        $this->rows = (new Review($this->ledger, (string) $this->accountId))->rows($this->csv(), $layout);
+        $this->rows = (new Review($this->ledger, (string) $this->accountId, $this->deletedKeys()))->rows($this->csv(), $layout);
         $this->showImported = false;
         $this->step = 'review';
     }
@@ -128,6 +128,17 @@ new #[Title('Import')] class extends LedgerComponent {
         $dismissed = $this->user()->recurringDismissals()->pluck('key')->all();
 
         return count((new RecurringFinder($this->ledger, $dismissed))->find());
+    }
+
+    /**
+     * Import keys of the imported entries this user deleted.
+     *
+     * @return list<string>
+     */
+    private function deletedKeys(): array
+    {
+        /** @var list<string> */
+        return $this->user()->deletedImports()->pluck('key')->all();
     }
 
     public function startOver(): void
@@ -299,6 +310,12 @@ new #[Title('Import')] class extends LedgerComponent {
                             @if (($counts['duplicate'] ?? 0) > 0)
                                 · {{ __(':n look like entries you made', ['n' => $counts['duplicate']]) }}
                             @endif
+                            @if (($counts['possible'] ?? 0) > 0)
+                                · <span class="text-amber-700 dark:text-amber-400">{{ __(':n might be entries you made', ['n' => $counts['possible']]) }}</span>
+                            @endif
+                            @if (($counts['deleted'] ?? 0) > 0)
+                                · {{ __(':n you deleted before', ['n' => $counts['deleted']]) }}
+                            @endif
                             @if (($counts['error'] ?? 0) > 0)
                                 · {{ __(':n could not be read', ['n' => $counts['error']]) }}
                             @endif
@@ -326,7 +343,7 @@ new #[Title('Import')] class extends LedgerComponent {
                                         <td class="px-3 py-2">
                                             <div class="max-w-xs truncate" title="{{ $row['description'] }}">{{ $row['description'] }}</div>
                                             @if ($row['reason'] !== '')
-                                                <div @class(['text-xs', 'text-[#9B2C1E] dark:text-[#F0A093]' => $row['status'] === 'error', 'text-zinc-500 dark:text-zinc-400' => $row['status'] !== 'error'])>{{ $row['reason'] }}</div>
+                                                <div @class(['text-xs', 'text-[#9B2C1E] dark:text-[#F0A093]' => $row['status'] === 'error', 'text-amber-700 dark:text-amber-400' => $row['status'] === 'possible', 'text-zinc-500 dark:text-zinc-400' => ! in_array($row['status'], ['error', 'possible'], true)])>{{ $row['reason'] }}</div>
                                             @elseif ($row['bankCategory'])
                                                 <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Bank: :category', ['category' => $row['bankCategory']]) }}</div>
                                             @endif

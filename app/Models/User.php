@@ -113,6 +113,14 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * @return HasMany<DeletedImport, $this>
+     */
+    public function deletedImports(): HasMany
+    {
+        return $this->hasMany(DeletedImport::class);
+    }
+
+    /**
      * @return HasMany<ImportLayout, $this>
      */
     public function importLayouts(): HasMany

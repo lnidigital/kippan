@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tallora;
 
+use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\RestoreBackup;
 use App\Actions\Tallora\UpsertAccount;
 use App\Models\User;
@@ -135,6 +136,50 @@ class WebImportTest extends TestCase
         $this->assertSame(['skip', 'duplicate'], [$rows['AMC THEATRES 0456']['kind'], $rows['AMC THEATRES 0456']['status']]);
         $this->assertStringContainsString('Cinema', $rows['AMC THEATRES 0456']['reason']);
         $this->assertSame('cat-groceries', $rows['CORNER SHOP']['categoryId']);
+    }
+
+    public function test_a_row_close_to_an_entry_made_by_hand_is_flagged_but_still_imported(): void
+    {
+        // Entered as $20 before the tip; the bank posts $24.
+        $this->user->transactions()->create([
+            'client_id' => 'txn-hand-2',
+            'date' => '2026-09-15',
+            'account_id' => $this->user->accounts()->where('client_id', 'acc-chase')->value('id'),
+            'amount_cents' => -2000,
+            'kind' => 'expense',
+            'note' => 'Dinner',
+        ]);
+
+        $page = Livewire::test('pages::settings.import')
+            ->set('file', $this->chase("09/16/2026,09/17/2026,THAI PALACE,Food & Drink,Sale,-24.00,\n09/16/2026,09/17/2026,BIG PURCHASE,Shopping,Sale,-90.00,\n"))
+            ->call('review')
+            ->assertSee('1 might be entries you made');
+
+        $rows = collect($page->get('rows'))->keyBy('description');
+        $this->assertSame(['expense', 'possible'], [$rows['THAI PALACE']['kind'], $rows['THAI PALACE']['status']]);
+        $this->assertStringContainsString('Dinner, $20.00', $rows['THAI PALACE']['reason']);
+        $this->assertSame('new', $rows['BIG PURCHASE']['status']);
+    }
+
+    public function test_a_deleted_import_is_not_brought_back_unless_chosen(): void
+    {
+        $file = fn () => $this->chase("09/17/2026,09/18/2026,STARBUCKS STORE 12345,Food & Drink,Sale,-5.75,\n");
+
+        Livewire::test('pages::settings.import')->set('file', $file())->call('review')->call('import');
+        $id = $this->user->transactions()->where('note', 'STARBUCKS STORE 12345')->value('client_id');
+
+        (new DeleteTransaction)->handle($this->user, $id);
+        $this->assertTrue($this->user->deletedImports()->where('key', $id)->exists());
+
+        $page = Livewire::test('pages::settings.import')->set('file', $file())->assertSet('step', 'review')->assertSee('1 you deleted before');
+        $this->assertSame(['skip', 'deleted'], [$page->get('rows')[0]['kind'], $page->get('rows')[0]['status']]);
+        $page->call('import');
+        $this->assertFalse($this->user->transactions()->where('client_id', $id)->exists());
+
+        // Chosen on purpose: it comes back, and is no longer remembered as deleted.
+        Livewire::test('pages::settings.import')->set('file', $file())->set('rows.0.kind', 'expense')->call('import');
+        $this->assertTrue($this->user->transactions()->where('client_id', $id)->exists());
+        $this->assertFalse($this->user->deletedImports()->exists());
     }
 
     public function test_the_user_can_change_a_rows_kind_and_category_before_importing(): void

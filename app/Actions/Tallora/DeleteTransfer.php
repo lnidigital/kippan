@@ -2,7 +2,9 @@
 
 namespace App\Actions\Tallora;
 
+use App\Models\DeletedImport;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -12,10 +14,15 @@ class DeleteTransfer
 {
     public function handle(User $user, string $transferId): void
     {
-        $deleted = $user->transactions()->where('transfer_id', $transferId)->delete();
+        $ids = $user->transactions()->where('transfer_id', $transferId)->pluck('client_id')->all();
 
-        if ($deleted === 0) {
+        if ($ids === []) {
             throw new NotFoundHttpException;
         }
+
+        DB::transaction(function () use ($user, $transferId, $ids) {
+            DeletedImport::remember($user, $ids);
+            $user->transactions()->where('transfer_id', $transferId)->delete();
+        });
     }
 }

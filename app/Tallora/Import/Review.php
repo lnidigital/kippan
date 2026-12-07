@@ -18,6 +18,9 @@ final class Review
     /** How far apart, in days, a hand-made entry and a bank row can be and still match. */
     private const MATCH_DAYS = 3;
 
+    /** How far a hand-made entry's amount can be from a row's and still be a possible match: a tip, a currency fee. */
+    private const NEAR_AMOUNT = 0.25;
+
     /**
      * Bank category names and the Kippan category names they usually mean.
      * Used only when the user has a category of that name.
@@ -47,9 +50,13 @@ final class Review
     /** @var array<string, string> Merchant key => the category last used for it. */
     private array $memory = [];
 
+    /**
+     * @param  list<string>  $deletedKeys  Import keys of entries the user deleted.
+     */
     public function __construct(
         private readonly Ledger $ledger,
         private readonly string $accountId,
+        private readonly array $deletedKeys = [],
     ) {
         foreach ($ledger->txns() as $t) {
             $key = self::merchantKey($t->note);
@@ -76,6 +83,7 @@ final class Review
             fn (Txn $t) => $t->accountId === $this->accountId && $t->transferId === null && ! str_starts_with($t->id, 'txn-imp-'),
         ));
         $claimed = [];
+        $deleted = array_flip($this->deletedKeys);
         $seen = [];
         $out = [];
 
@@ -100,6 +108,8 @@ final class Review
 
             if (isset($existing[$key])) {
                 [$kind, $status, $reason] = ['skip', 'imported', __('Imported before.')];
+            } elseif (isset($deleted[$key])) {
+                [$kind, $status, $reason] = ['skip', 'deleted', __('Imported before and then deleted. Choose a kind to bring it back.')];
             } elseif ($match = $this->handMadeMatch($handMade, $claimed, $read)) {
                 $claimed[$match->id] = true;
                 [$kind, $status, $reason] = ['skip', 'duplicate', __('Looks like your entry on :date (:what).', [
@@ -108,6 +118,15 @@ final class Review
                 ])];
             } elseif (self::isCardPayment($read['description'])) {
                 [$kind, $status, $reason] = ['skip', 'payment', __('A card payment. Enter it as a transfer between your accounts, so it is not counted as spending or income.')];
+            } elseif ($near = $this->handMadeMatch($handMade, $claimed, $read, near: true)) {
+                // Close but not exact: imported unless the user says otherwise.
+                $claimed[$near->id] = true;
+                $status = 'possible';
+                $reason = __('Might be your entry on :date (:what, :amount). Set it to Skip if it is.', [
+                    'date' => Format::shortDate($near->date),
+                    'what' => $near->note !== '' ? $near->note : $this->ledger->categoryName($near->categoryId),
+                    'amount' => Format::money(abs($near->amountCents)),
+                ]);
             }
 
             $out[] = [
@@ -176,20 +195,25 @@ final class Review
     }
 
     /**
-     * An entry made by hand on the same account, for the same amount, within
+     * An entry made by hand on the same account, for the same amount (or,
+     * with $near, within a quarter of it and the same way in or out), within
      * a few days, that no earlier row has matched.
      *
      * @param  list<Txn>  $handMade
      * @param  array<string, bool>  $claimed
      * @param  array{date: string, cents: int, description: string, bankCategory: ?string}  $read
      */
-    private function handMadeMatch(array $handMade, array $claimed, array $read): ?Txn
+    private function handMadeMatch(array $handMade, array $claimed, array $read, bool $near = false): ?Txn
     {
         $date = Day::parse($read['date']);
         $best = null;
 
         foreach ($handMade as $t) {
-            if (isset($claimed[$t->id]) || $t->amountCents !== $read['cents']) {
+            $amountFits = $near
+                ? ($t->amountCents < 0) === ($read['cents'] < 0) && abs($t->amountCents - $read['cents']) <= abs($read['cents']) * self::NEAR_AMOUNT
+                : $t->amountCents === $read['cents'];
+
+            if (isset($claimed[$t->id]) || ! $amountFits) {
                 continue;
             }
 

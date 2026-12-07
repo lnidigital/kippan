@@ -64,6 +64,9 @@ class ImportTransactions
                 $upsert->handle($user, $key, $input);
             }
 
+            // Brought back on purpose: no longer a deletion to remember.
+            $user->deletedImports()->whereIn('key', array_keys($inputs))->delete();
+
             $user->importLayouts()->updateOrCreate(
                 ['signature' => $signature],
                 ['name' => $layout->name !== '' ? $layout->name : __('My bank'), 'layout' => $layout->toArray()],
