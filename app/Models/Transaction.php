@@ -24,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $note
  * @property string|null $transfer_id
  * @property bool $is_sample
+ * @property int|null $needs_look_by
+ * @property Carbon|null $needs_look_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -59,7 +61,27 @@ class Transaction extends Model
             'amount_cents' => 'integer',
             'kind' => TransactionKind::class,
             'is_sample' => 'boolean',
+            'needs_look_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Who asked for a look at this entry, while it is waiting for an answer.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function needsLookBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'needs_look_by');
+    }
+
+    /** Marks the entry as needing a look, or clears it with null. */
+    public function flagForLook(?User $by): void
+    {
+        $this->forceFill([
+            'needs_look_by' => $by?->id,
+            'needs_look_at' => $by === null ? null : now(),
+        ])->save();
     }
 
     /**

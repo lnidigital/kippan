@@ -14,6 +14,30 @@ use Livewire\Component;
  * comes from the same engine the app uses (see CashflowParityTest).
  */
 new #[Title('Today')] class extends Component {
+    /** An entry to open on arrival, from a mention email's link. */
+    public ?string $openEntry = null;
+
+    public function mount(): void
+    {
+        $entry = request()->query('entry');
+        $this->openEntry = is_string($entry) && $entry !== '' ? $entry : null;
+    }
+
+    /**
+     * Entries someone asked about and nobody has answered, oldest question first.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\Transaction>
+     */
+    #[Computed]
+    public function needsLook(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Auth::user()->transactions()
+            ->whereNotNull('needs_look_at')
+            ->with(['needsLookBy:id,name', 'comments' => fn ($q) => $q->latest()->latest('id')->with('user:id,name')])
+            ->oldest('needs_look_at')
+            ->get();
+    }
+
     #[Computed]
     public function ledger(): Ledger
     {
@@ -32,7 +56,7 @@ new #[Title('Today')] class extends Component {
     #[On('ledger-changed')]
     public function refreshLedger(): void
     {
-        unset($this->ledger);
+        unset($this->ledger, $this->needsLook);
     }
 
     /** The "No budget set yet" card, closed for good. */
@@ -79,7 +103,7 @@ new #[Title('Today')] class extends Component {
         </flux:card>
         @endunless
     @else
-        @php($broke = $safe->perDayCents() <= 0)
+        @php $broke = $safe->perDayCents() <= 0; @endphp
         <flux:card class="grid gap-8 md:grid-cols-2">
             <div>
                 <div class="text-[11px] font-semibold tracking-[0.16em] text-zinc-500 dark:text-zinc-400">{{ __('SAFE TO SPEND TODAY') }}</div>
@@ -117,6 +141,46 @@ new #[Title('Today')] class extends Component {
                 </div>
             </div>
         </flux:card>
+    @endif
+
+    @if ($openEntry)
+        <div x-init="setTimeout(() => $dispatch('open-entry', { id: {{ \Illuminate\Support\Js::from($openEntry) }} }), 250)"></div>
+    @endif
+
+    {{-- Questions about entries, waiting for an answer. --}}
+    @if ($this->needsLook->isNotEmpty())
+        <section data-test="needs-look">
+            <div class="mb-2 flex items-baseline justify-between">
+                <flux:heading>{{ __('Needs a look') }}</flux:heading>
+                <flux:text class="text-xs">{{ Format::plural($this->needsLook->count(), 'question') }}</flux:text>
+            </div>
+            <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+                @foreach ($this->needsLook as $t)
+                    @php
+                        $last = $t->comments->first();
+                        $asker = $t->needs_look_by === auth()->id() ? __('You') : ($t->needsLookBy->name ?? __('Someone'));
+                        $ledgerTxn = $ledger->txn($t->client_id);
+                        $lookTitle = ($t->note ?? '') !== '' ? $t->note : ($ledgerTxn ? $ledger->categoryName($ledgerTxn->categoryId) : __('Entry'));
+                        $lookSubtitle = $asker.' · '.$t->needs_look_at->diffForHumans();
+                        if ($last) {
+                            $lookSubtitle .= ' · '.($last->user->name ?? '').': '.\Illuminate\Support\Str::limit($last->body, 60);
+                        }
+                        $lookHue = $ledgerTxn ? $ledger->category($ledgerTxn->categoryId)?->hueIndex : null;
+                    @endphp
+                    <button type="button" class="block w-full text-left" x-on:click="$dispatch('open-entry', { id: {{ \Illuminate\Support\Js::from($t->client_id) }} })" wire:key="look-{{ $t->id }}" data-test="needs-look-row">
+                        <x-ledger.row
+                            :title="$lookTitle"
+                            :subtitle="$lookSubtitle"
+                            :cents="$t->amount_cents"
+                            :symbol="$symbol"
+                            :neutral="$t->transfer_id !== null"
+                            :hue="$lookHue"
+                            icon="flag"
+                        />
+                    </button>
+                @endforeach
+            </flux:card>
+        </section>
     @endif
 
     {{-- Bills dated today: the allowance leaves them out, so they are listed here instead. --}}

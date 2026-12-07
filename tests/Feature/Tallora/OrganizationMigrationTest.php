@@ -17,7 +17,7 @@ class OrganizationMigrationTest extends TestCase
         $user = User::factory()->withLedgerSettings(15, '£')->create();
         $user->accounts()->create(['client_id' => 'acc-1', 'name' => 'Main', 'kind' => 'checking', 'opening_cents' => 100]);
 
-        $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
 
         $this->assertFalse(Schema::hasTable('organizations'));
         $this->assertSame([$user->id, 15, '£'], [

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Tallora\EntryLinkController;
 use App\Http\Controllers\Tallora\ExportController;
 use App\Http\Controllers\Tallora\InvitationController;
 use App\Http\Controllers\Tallora\SwitchOrganizationController;
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/import', 'pages::settings.import')->name('ledger.import');
     Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
     Route::livewire('settings/organizations', 'pages::settings.organizations')->name('ledger.organizations');
+    Route::get('entries/{organization}/{entry}', EntryLinkController::class)->whereNumber('organization')->name('entries.show');
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->whereNumber('organization')->name('organizations.switch');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');

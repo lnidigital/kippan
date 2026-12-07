@@ -21,9 +21,18 @@ new #[Title('Organizations')] class extends Component {
 
     public string $inviteEmail = '';
 
+    public bool $mentionEmails = true;
+
     public function mount(): void
     {
         $this->rename = $this->user()->organization()->name;
+        $this->mentionEmails = $this->user()->mention_emails ?? true;
+    }
+
+    public function updatedMentionEmails(bool $value): void
+    {
+        $this->user()->forceFill(['mention_emails' => $value])->save();
+        Flux::toast(text: $value ? __('You will get an email when someone mentions you.') : __('No more mention emails.'));
     }
 
     public function create(): void
@@ -172,6 +181,8 @@ new #[Title('Organizations')] class extends Component {
                 </form>
                 <flux:text class="text-xs">{{ __('A new organization starts with the usual accounts and categories, and has its own period and currency.') }}</flux:text>
             </section>
+
+            <flux:switch wire:model.live="mentionEmails" :label="__('Email me when someone mentions me in a comment')" :description="__('For every organization you are in. Questions still show under Needs a look on Today.')" data-test="mention-emails" />
 
             <flux:separator />
 

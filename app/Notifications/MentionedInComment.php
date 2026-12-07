@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\TransactionComment;
+use App\Tallora\Format;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
+
+/**
+ * Someone @mentioned this person in a comment on an entry.
+ */
+class MentionedInComment extends Notification
+{
+    public function __construct(public TransactionComment $comment) {}
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $transaction = $this->comment->transaction;
+        $organization = $transaction->organization;
+        $author = $this->comment->user->name ?? __('Someone');
+        $what = $transaction->note !== null && $transaction->note !== ''
+            ? $transaction->note
+            : ($transaction->category->name ?? __('an entry'));
+        $amount = Format::money(abs($transaction->amount_cents), $organization->currency_symbol);
+        $date = $transaction->date->format('j M');
+
+        return (new MailMessage)
+            ->subject(__(':name asked you about :what', ['name' => $author, 'what' => Str::limit($what, 40)]))
+            ->line(__(':name mentioned you on :what, :amount on :date, in :organization:', [
+                'name' => $author, 'what' => $what, 'amount' => $amount, 'date' => $date, 'organization' => $organization->name,
+            ]))
+            ->line('“'.Str::limit($this->comment->body, 500).'”')
+            ->action(__('Open the entry'), route('entries.show', [$organization->id, $transaction->client_id]))
+            ->line(__('You get these emails when someone mentions you. Turn them off under Me → Organizations.'));
+    }
+}

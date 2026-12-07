@@ -17,6 +17,8 @@ use App\Tallora\Day;
 use App\Tallora\Format;
 use App\Tallora\Ledger;
 use App\Tallora\LedgerRules;
+use App\Tallora\Mentions;
+use App\Notifications\MentionedInComment;
 use App\Tallora\Today;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -295,10 +297,63 @@ new class extends Component {
             return;
         }
 
-        $transaction->comments()->create(['user_id' => $this->user()->id, 'body' => $this->comment]);
+        $author = $this->user();
+        $comment = $transaction->comments()->create(['user_id' => $author->id, 'body' => $this->comment]);
+        $mentioned = Mentions::in($this->comment, $this->others());
+
+        if ($mentioned->isNotEmpty()) {
+            // A question for someone: it waits on Today until it is answered.
+            $transaction->flagForLook($author);
+        } elseif ($transaction->needs_look_by !== null && $transaction->needs_look_by !== $author->id) {
+            // Someone else replied: that answers it.
+            $transaction->flagForLook(null);
+        }
+
+        $emailed = [];
+
+        foreach ($mentioned as $person) {
+            if ($person->mention_emails === false) {
+                continue;
+            }
+
+            try {
+                $person->notify(new MentionedInComment($comment));
+                $emailed[] = $person->name;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        if ($emailed !== []) {
+            Flux::toast(text: __('Emailed :names.', ['names' => implode(', ', $emailed)]));
+        }
 
         $this->reset('comment');
         unset($this->comments);
+        $this->dispatch('ledger-changed');
+    }
+
+    /** Marks the entry as needing a look, or as answered. */
+    public function toggleNeedsLook(): void
+    {
+        $transaction = $this->transaction();
+
+        if ($transaction === null) {
+            return;
+        }
+
+        $transaction->flagForLook($transaction->needs_look_at === null ? $this->user() : null);
+        $this->dispatch('ledger-changed');
+    }
+
+    /**
+     * The other people in this organization: who can be mentioned.
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    private function others(): \Illuminate\Support\Collection
+    {
+        return $this->user()->organization()->users()->whereKeyNot($this->user()->id)->get();
     }
 
     public function deleteComment(int $id): void
@@ -486,6 +541,9 @@ new class extends Component {
     $isTransfer = $kind === 'transfer';
     $viewingTransfer = $transferId !== null;
     $zone = auth()->user()->timezone ?: config('app.timezone');
+    $people = auth()->user()->organization()->users()->get();
+    $mentionable = Mentions::names($people->where('id', '!=', auth()->id()));
+    $flagged = $viewing && ! $viewingTransfer ? auth()->user()->transactions()->with('needsLookBy:id,name')->where('client_id', $editingId)->first(['id', 'needs_look_by', 'needs_look_at']) : null;
 @endphp
 
 <div>
@@ -555,7 +613,27 @@ new class extends Component {
                 </div>
 
                 <div class="space-y-3" data-test="entry-comments">
-                    <flux:heading size="sm">{{ __('Comments') }}</flux:heading>
+                    @if ($flagged?->needs_look_at)
+                        <flux:callout variant="warning" icon="flag" data-test="entry-needs-look">
+                            <flux:callout.heading>{{ __('Needs a look') }}</flux:callout.heading>
+                            <flux:callout.text>
+                                {{ __(':name asked :when. A reply from someone else marks it answered.', [
+                                    'name' => $flagged->needs_look_by === auth()->id() ? __('You') : ($flagged->needsLookBy->name ?? __('Someone')),
+                                    'when' => $flagged->needs_look_at->diffForHumans(),
+                                ]) }}
+                            </flux:callout.text>
+                            <x-slot name="actions">
+                                <flux:button size="sm" wire:click="toggleNeedsLook" data-test="entry-resolve">{{ __('Mark as answered') }}</flux:button>
+                            </x-slot>
+                        </flux:callout>
+                    @endif
+
+                    <div class="flex items-center justify-between">
+                        <flux:heading size="sm">{{ __('Comments') }}</flux:heading>
+                        @if ($flagged !== null && ! $flagged->needs_look_at)
+                            <flux:button size="xs" variant="ghost" icon="flag" wire:click="toggleNeedsLook" data-test="entry-flag">{{ __('Needs a look') }}</flux:button>
+                        @endif
+                    </div>
 
                     @if ($this->comments->isNotEmpty())
                         <ul class="max-h-60 space-y-2 overflow-y-auto">
@@ -569,19 +647,57 @@ new class extends Component {
                                         </button>
                                         @endif
                                     </div>
-                                    <p class="mt-1 text-sm whitespace-pre-line break-words">{{ $c->body }}</p>
+                                    <p class="mt-1 text-sm whitespace-pre-line break-words">{{ Mentions::highlight($c->body, $people) }}</p>
                                 </li>
                             @endforeach
                         </ul>
                     @endif
 
                     <div class="flex items-end gap-2">
-                        <div class="flex-1">
-                            <flux:textarea wire:model="comment" rows="2" resize="none" :placeholder="__('Add a comment…')" x-on:keydown.meta.enter.prevent="$wire.addComment()" x-on:keydown.ctrl.enter.prevent="$wire.addComment()" data-test="entry-comment-input" />
+                        <div class="relative flex-1"
+                            x-data="{
+                                names: @js($mentionable),
+                                open: false, query: '', start: 0, el: null, active: 0,
+                                get matches() { const q = this.query.toLowerCase(); return this.names.filter(n => n.toLowerCase().split(' ').some(w => w.startsWith(q)) || n.toLowerCase().startsWith(q)).slice(0, 5) },
+                                detect(el) {
+                                    this.el = el;
+                                    const m = el.value.slice(0, el.selectionStart).match(/(^|\s)@([^\s@]*)$/);
+                                    this.open = m !== null && this.names.length > 0;
+                                    if (m) { this.query = m[2]; this.start = el.selectionStart - m[2].length - 1; this.active = 0; }
+                                },
+                                pick(name) {
+                                    const el = this.el, end = el.selectionStart;
+                                    el.value = el.value.slice(0, this.start) + '@' + name + ' ' + el.value.slice(end);
+                                    const pos = this.start + name.length + 2;
+                                    el.setSelectionRange(pos, pos);
+                                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                                    el.focus();
+                                    this.open = false;
+                                },
+                                key(e) {
+                                    if (! this.open || this.matches.length === 0) return;
+                                    if (e.key === 'ArrowDown') { this.active = (this.active + 1) % this.matches.length; e.preventDefault(); }
+                                    else if (e.key === 'ArrowUp') { this.active = (this.active + this.matches.length - 1) % this.matches.length; e.preventDefault(); }
+                                    else if ((e.key === 'Enter' && ! e.metaKey && ! e.ctrlKey) || e.key === 'Tab') { this.pick(this.matches[this.active]); e.preventDefault(); }
+                                    else if (e.key === 'Escape') { this.open = false; e.stopPropagation(); e.preventDefault(); }
+                                },
+                            }"
+                            x-on:input="detect($event.target)"
+                            x-on:keydown="key($event)"
+                            x-on:click.outside="open = false">
+                            <flux:textarea wire:model="comment" rows="2" resize="none" :placeholder="$mentionable === [] ? __('Add a comment…') : __('Add a comment… type @ to ask someone')" x-on:keydown.meta.enter.prevent="$wire.addComment()" x-on:keydown.ctrl.enter.prevent="$wire.addComment()" data-test="entry-comment-input" />
+                            <div x-show="open && matches.length" x-cloak class="absolute bottom-full left-0 z-10 mb-1 w-64 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800" data-test="mention-picker">
+                                <template x-for="(name, i) in matches" :key="name">
+                                    <button type="button" class="block w-full px-3 py-2 text-left text-sm" :class="i === active ? 'bg-zinc-100 dark:bg-zinc-700' : ''" x-on:mousedown.prevent="pick(name)" x-text="'@' + name" data-test="mention-option"></button>
+                                </template>
+                            </div>
                         </div>
                         <flux:button variant="filled" wire:click="addComment" data-test="entry-comment-add">{{ __('Post') }}</flux:button>
                     </div>
                     <flux:error name="comment" />
+                    @if ($mentionable !== [])
+                        <flux:text class="text-xs">{{ __('Mention someone with @ to ask them: it shows under Needs a look on Today, and they get an email unless they turned those off.') }}</flux:text>
+                    @endif
                 </div>
 
                 <div class="flex items-center gap-2">

@@ -28,6 +28,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $timezone
  * @property int|null $current_organization_id
  * @property list<string>|null $dismissed_notices
+ * @property bool|null $mention_emails Null until read back: the column defaults to true.
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -83,6 +84,7 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'dismissed_notices' => 'array',
+            'mention_emails' => 'boolean',
         ];
     }
 

@@ -71,6 +71,11 @@ final class Ledger
         return self::find($this->data->accounts, $id);
     }
 
+    public function txn(?string $id): ?Txn
+    {
+        return self::find($this->data->txns, $id);
+    }
+
     /**
      * By name, ignoring case.
      *
@@ -337,12 +342,12 @@ final class Ledger
     }
 
     /**
-     * @template T of Account|Category
+     * @template T of Account|Category|Txn
      *
      * @param  list<T>  $items
      * @return T|null
      */
-    private static function find(array $items, ?string $id): Account|Category|null
+    private static function find(array $items, ?string $id): Account|Category|Txn|null
     {
         if ($id === null) {
             return null;
