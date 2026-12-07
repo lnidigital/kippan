@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\SeedStarterLedger;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,5 +25,25 @@ class OrganizationController extends ApiController
                 'current' => $o->id === $working,
             ])->values(),
         ]);
+    }
+
+    /**
+     * A new organization, with the starter accounts and categories. The
+     * app switches to it by sending its id from then on.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['name' => ['required', 'string', 'max:255']]);
+        $user = $this->user($request);
+
+        $organization = $user->createOrganization(trim($validated['name']), remember: false);
+        (new SeedStarterLedger)->handle($user);
+
+        return response()->json(['data' => [
+            'id' => $organization->id,
+            'name' => $organization->name,
+            'role' => Organization::OWNER,
+            'current' => true,
+        ]], 201);
     }
 }

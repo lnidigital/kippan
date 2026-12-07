@@ -5,7 +5,9 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupController;
 use App\Http\Controllers\Api\V1\BillRuleController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\EnvelopeController;
+use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TransactionController;
@@ -23,6 +25,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('user', [AuthController::class, 'user'])->name('user');
         Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
+        Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
+        Route::post('user/notices', [NoticeController::class, 'store'])->name('user.notices.store');
+
+        Route::get('transactions/{transaction}/comments', [CommentController::class, 'index'])->name('comments.index');
+        Route::post('transactions/{transaction}/comments', [CommentController::class, 'store'])->name('comments.store');
+        Route::put('transactions/{transaction}/needs-look', [CommentController::class, 'flag'])->name('comments.flag');
+        Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->whereNumber('comment')->name('comments.destroy');
+        Route::get('needs-look', [CommentController::class, 'open'])->name('needs-look.index');
 
         Route::get('settings', [SettingsController::class, 'show'])->name('settings.show');
         Route::patch('settings', [SettingsController::class, 'update'])->name('settings.update');

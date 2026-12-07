@@ -161,11 +161,16 @@ class User extends Authenticatable implements PasskeyUser
     /**
      * A new organization owned by this user, which becomes the one they work on.
      */
-    public function createOrganization(string $name): Organization
+    /**
+     * A new organization the user owns. The web switches to it; the API
+     * ($remember false) only works on it for this request, so the web's
+     * choice is left alone.
+     */
+    public function createOrganization(string $name, bool $remember = true): Organization
     {
         $organization = Organization::create(['name' => $name]);
         $organization->users()->attach($this->id, ['role' => Organization::OWNER]);
-        $this->switchOrganization($organization);
+        $remember ? $this->switchOrganization($organization) : $this->useOrganization($organization);
 
         return $organization;
     }
