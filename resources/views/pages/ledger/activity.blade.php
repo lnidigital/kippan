@@ -1,12 +1,18 @@
 <?php
 
+use App\Actions\Tallora\DeleteTransaction;
+use App\Actions\Tallora\DeleteTransfer;
+use App\Actions\Tallora\UpsertTransaction;
 use App\Enums\TransactionKind;
+use App\Models\User;
 use App\Tallora\Data\Txn;
 use App\Tallora\Day;
 use App\Tallora\Format;
 use App\Tallora\Ledger;
 use App\Tallora\Today;
+use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -16,10 +22,17 @@ use Livewire\Component;
 /**
  * The web's Activity: every entry, filtered and grouped by day, newest first.
  * Mirrors the app's activity_controller.dart.
+ *
+ * Entries can be ticked and changed together: a category or an account for
+ * all of them, or deleted. Each change goes through the same actions as the
+ * entry form, so the same rules apply.
  */
 new #[Title('Activity')] class extends Component {
     /** How many entries a page shows before "Show more". */
     private const PAGE = 100;
+
+    /** The category filter's value for entries with no category. */
+    public const UNCATEGORIZED = 'none';
 
     #[Url(as: 'q', except: '')]
     public string $query = '';
@@ -36,6 +49,14 @@ new #[Title('Activity')] class extends Component {
 
     public int $limit = self::PAGE;
 
+    /** @var list<string> The app ids of the ticked entries. */
+    public array $selected = [];
+
+    /** What the bulk bar would set on the ticked entries. */
+    public string $bulkCategoryId = '';
+
+    public string $bulkAccountId = '';
+
     #[Computed]
     public function ledger(): Ledger
     {
@@ -45,14 +66,178 @@ new #[Title('Activity')] class extends Component {
     #[On('ledger-changed')]
     public function refreshLedger(): void
     {
-        unset($this->ledger);
+        unset($this->ledger, $this->matching);
+
+        // An entry deleted from its dialog can't stay ticked.
+        $ids = array_map(fn (Txn $t) => $t->id, $this->ledger->txns());
+        $this->selected = array_values(array_intersect($this->selected, $ids));
     }
 
     public function updated(string $property): void
     {
         if (in_array($property, ['query', 'filter', 'accountId', 'categoryId'], true)) {
+            // A changed filter could hide ticked entries; acting on what can't be seen is a trap.
             $this->limit = self::PAGE;
+            $this->clearSelection();
         }
+    }
+
+    /** Ticks every entry shown, or unticks them when all already are. */
+    public function toggleShown(): void
+    {
+        $shown = $this->shownIds();
+        $this->selected = array_diff($shown, $this->selected) === []
+            ? array_values(array_diff($this->selected, $shown))
+            : array_values(array_unique([...$this->selected, ...$shown]));
+    }
+
+    public function clearSelection(): void
+    {
+        $this->reset('selected', 'bulkCategoryId', 'bulkAccountId');
+    }
+
+    /**
+     * Puts the ticked spending and income entries in one category. Only
+     * entries of the category's own kind change: a spending category can't
+     * go on income, and transfers have no category.
+     */
+    public function bulkCategorize(): void
+    {
+        $category = $this->ledger->category($this->bulkCategoryId);
+
+        if ($category === null) {
+            $this->addError('bulkCategoryId', __('Choose a category.'));
+
+            return;
+        }
+
+        $kind = $category->isIncome ? TransactionKind::Income : TransactionKind::Expense;
+
+        $this->bulkUpdate(
+            fn (Txn $t) => $t->kind === $kind,
+            fn (Txn $t) => ['categoryId' => $category->id],
+            __('Moved :entries to :category.', ['category' => $category->name]),
+            fn (int $n) => $category->isIncome
+                ? __('Skipped :count that :are not income.', ['count' => $n, 'are' => $n === 1 ? 'is' : 'are'])
+                : __('Skipped :count that :are not spending.', ['count' => $n, 'are' => $n === 1 ? 'is' : 'are']),
+        );
+    }
+
+    /** Moves the ticked entries to one account. Transfers stay as they are. */
+    public function bulkMoveAccount(): void
+    {
+        $account = $this->ledger->account($this->bulkAccountId);
+
+        if ($account === null || $account->archived) {
+            $this->addError('bulkAccountId', __('Choose an account.'));
+
+            return;
+        }
+
+        $this->bulkUpdate(
+            fn (Txn $t) => $t->transferId === null,
+            fn (Txn $t) => ['accountId' => $account->id],
+            __('Moved :entries to :account.', ['account' => $account->name]),
+            fn (int $n) => __('Skipped :transfers; delete and re-enter a transfer to change it.', ['transfers' => Format::plural($n, 'transfer')]),
+        );
+    }
+
+    /** Deletes the ticked entries; a ticked half of a transfer takes its partner with it. */
+    public function bulkDelete(): void
+    {
+        $user = $this->user();
+        $entries = $this->selectedEntries();
+
+        if ($entries === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $entries) {
+            $transfers = [];
+
+            foreach ($entries as $t) {
+                if ($t->transferId !== null) {
+                    $transfers[$t->transferId] = true;
+                } else {
+                    (new DeleteTransaction)->handle($user, $t->id);
+                }
+            }
+
+            foreach (array_keys($transfers) as $transferId) {
+                (new DeleteTransfer)->handle($user, (string) $transferId);
+            }
+        });
+
+        $this->done(__('Deleted :entries.', ['entries' => Format::plural(count($entries), 'entry', 'entries')]));
+    }
+
+    /**
+     * @param  \Closure(Txn): bool  $fits  Whether the change applies to this entry.
+     * @param  \Closure(Txn): array<string, string>  $change
+     * @param  \Closure(int): string  $skippedText  Says why that many entries were left alone.
+     */
+    private function bulkUpdate(\Closure $fits, \Closure $change, string $message, \Closure $skippedText): void
+    {
+        $user = $this->user();
+        $entries = $this->selectedEntries();
+        $changing = array_values(array_filter($entries, $fits));
+        $skipped = count($entries) - count($changing);
+
+        DB::transaction(function () use ($user, $changing, $change) {
+            foreach ($changing as $t) {
+                (new UpsertTransaction)->handle($user, $t->id, array_merge([
+                    'date' => Day::encode($t->date),
+                    'accountId' => $t->accountId,
+                    'amountCents' => $t->amountCents,
+                    'kind' => $t->kind->value,
+                    'categoryId' => $t->categoryId,
+                    'note' => $t->note,
+                    'isSample' => $t->isSample,
+                ], $change($t)));
+            }
+        });
+
+        $text = str_replace(':entries', Format::plural(count($changing), 'entry', 'entries'), $message);
+
+        if ($skipped > 0) {
+            $text .= ' '.$skippedText($skipped);
+        }
+
+        $this->done($text, $changing === [] ? 'warning' : 'success');
+    }
+
+    private function done(string $message, string $variant = 'success'): void
+    {
+        $this->clearSelection();
+        $this->refreshLedger();
+        Flux::toast(variant: $variant, text: $message);
+    }
+
+    /**
+     * The ticked entries, read again from the ledger so nothing stale or
+     * foreign is acted on.
+     *
+     * @return list<Txn>
+     */
+    private function selectedEntries(): array
+    {
+        $ids = array_flip($this->selected);
+
+        return array_values(array_filter($this->ledger->txns(), fn (Txn $t) => isset($ids[$t->id])));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function shownIds(): array
+    {
+        return array_map(fn (Txn $t) => $t->id, array_slice($this->matching, 0, $this->limit));
+    }
+
+    private function user(): User
+    {
+        /** @var User */
+        return Auth::user();
     }
 
     public function clearNarrowing(): void
@@ -89,7 +274,8 @@ new #[Title('Activity')] class extends Component {
 
             if (! $kindMatches
                 || ($this->accountId !== '' && $t->accountId !== $this->accountId)
-                || ($this->categoryId !== '' && $t->categoryId !== $this->categoryId)) {
+                || ($this->categoryId === self::UNCATEGORIZED && ($t->categoryId !== null || $t->transferId !== null))
+                || ($this->categoryId !== '' && $this->categoryId !== self::UNCATEGORIZED && $t->categoryId !== $this->categoryId)) {
                 return false;
             }
 
@@ -130,6 +316,9 @@ new #[Title('Activity')] class extends Component {
     $symbol = auth()->user()->currency_symbol;
     $total = count($this->matching);
     $days = $this->days();
+    $selectedCount = count($selected);
+    $shown = array_slice($this->matching, 0, $this->limit);
+    $allShownTicked = $shown !== [] && array_diff(array_map(fn ($t) => $t->id, $shown), $selected) === [];
 @endphp
 
 <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -164,6 +353,7 @@ new #[Title('Activity')] class extends Component {
         <div class="w-44">
             <flux:select wire:model.live="categoryId" size="sm" data-test="activity-category">
                 <flux:select.option value="">{{ __('Every category') }}</flux:select.option>
+                <flux:select.option value="none">{{ __('Uncategorized') }}</flux:select.option>
                 @foreach ($ledger->categories() as $category)
                     <flux:select.option :value="$category->id">{{ $category->name }}</flux:select.option>
                 @endforeach
@@ -179,6 +369,61 @@ new #[Title('Activity')] class extends Component {
         @endif
     </div>
 
+    @if ($shown !== [])
+        <div @class([
+            'sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg px-3 py-2',
+            'bg-zinc-900 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900' => $selectedCount > 0,
+        ]) data-test="bulk-bar">
+            <label class="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" class="size-4 rounded" wire:click="toggleShown" @checked($allShownTicked) data-test="bulk-toggle-shown">
+                @if ($selectedCount > 0)
+                    <span class="font-medium" data-test="bulk-count">{{ __(':count selected', ['count' => $selectedCount]) }}</span>
+                @else
+                    <span class="text-zinc-500 dark:text-zinc-400">{{ __('Select all shown') }}</span>
+                @endif
+            </label>
+
+            @if ($selectedCount > 0)
+                <div class="ms-auto flex flex-wrap items-center gap-2 text-zinc-900">
+                    <select wire:model="bulkCategoryId" class="h-8 rounded-md border-0 bg-white px-2 text-sm" aria-label="{{ __('Category') }}" data-test="bulk-category">
+                        <option value="">{{ __('Category…') }}</option>
+                        <optgroup label="{{ __('Spending') }}">
+                            @foreach ($ledger->categories() as $category)
+                                @unless ($category->isIncome)
+                                    <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                @endunless
+                            @endforeach
+                        </optgroup>
+                        <optgroup label="{{ __('Income') }}">
+                            @foreach ($ledger->categories() as $category)
+                                @if ($category->isIncome)
+                                    <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                @endif
+                            @endforeach
+                        </optgroup>
+                    </select>
+                    <flux:button size="sm" wire:click="bulkCategorize" data-test="bulk-categorize">{{ __('Set category') }}</flux:button>
+
+                    <select wire:model="bulkAccountId" class="h-8 rounded-md border-0 bg-white px-2 text-sm" aria-label="{{ __('Account') }}" data-test="bulk-account">
+                        <option value="">{{ __('Account…') }}</option>
+                        @foreach ($ledger->liveAccounts() as $account)
+                            <option value="{{ $account->id }}">{{ $account->name }}</option>
+                        @endforeach
+                    </select>
+                    <flux:button size="sm" wire:click="bulkMoveAccount" data-test="bulk-account-apply">{{ __('Move') }}</flux:button>
+
+                    <flux:button size="sm" variant="danger" icon="trash" wire:click="bulkDelete"
+                        wire:confirm="{{ __('Delete :count? A ticked transfer is deleted with its other half. This cannot be undone.', ['count' => Format::plural($selectedCount, 'entry', 'entries')]) }}"
+                        data-test="bulk-delete">{{ __('Delete') }}</flux:button>
+
+                    <button type="button" class="px-2 text-sm text-white underline-offset-2 hover:underline dark:text-zinc-900" wire:click="clearSelection" data-test="bulk-clear">{{ __('Cancel') }}</button>
+                </div>
+            @endif
+        </div>
+        @error('bulkCategoryId') <flux:text class="-mt-4 text-sm text-red-600">{{ $message }}</flux:text> @enderror
+        @error('bulkAccountId') <flux:text class="-mt-4 text-sm text-red-600">{{ $message }}</flux:text> @enderror
+    @endif
+
     @forelse ($days as $day)
         <section wire:key="day-{{ Day::encode($day['date']) }}">
             <div class="mb-1 flex items-baseline justify-between px-1">
@@ -192,7 +437,11 @@ new #[Title('Activity')] class extends Component {
             </div>
             <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
                 @foreach ($day['entries'] as $txn)
-                    <button type="button" class="block w-full text-left" x-on:click="$dispatch('open-entry', { id: @js($txn->id) })" wire:key="txn-{{ $txn->id }}" data-test="activity-row">
+                    <div class="flex items-center" wire:key="txn-{{ $txn->id }}">
+                    <label class="flex cursor-pointer items-center self-stretch ps-4 pe-1">
+                        <input type="checkbox" class="size-4 rounded" wire:model.live="selected" value="{{ $txn->id }}" aria-label="{{ __('Select') }}" data-test="activity-select">
+                    </label>
+                    <button type="button" class="block min-w-0 flex-1 text-left" x-on:click="$dispatch('open-entry', { id: @js($txn->id) })" data-test="activity-row">
                         <x-ledger.row
                             :title="$txn->note !== '' ? $txn->note : ($txn->transferId ? __('Transfer') : $ledger->categoryName($txn->categoryId))"
                             :subtitle="($txn->transferId ? __('Transfer') : $ledger->categoryName($txn->categoryId)).' · '.($ledger->account($txn->accountId)?->name ?? '')"
@@ -203,6 +452,7 @@ new #[Title('Activity')] class extends Component {
                             :icon="$txn->transferId ? 'arrows-right-left' : null"
                         />
                     </button>
+                    </div>
                 @endforeach
             </flux:card>
         </section>
