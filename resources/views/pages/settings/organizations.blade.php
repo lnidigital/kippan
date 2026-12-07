@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Tallora\InviteToOrganization;
+use App\Actions\Tallora\ManageOrganization;
 use App\Actions\Tallora\SeedStarterLedger;
 use App\Models\Organization;
 use App\Models\User;
@@ -91,8 +92,15 @@ new #[Title('Organizations')] class extends Component {
         $organization = $this->owned();
         abort_if($userId === $this->user()->id, 403);
 
-        $organization->users()->detach($userId);
+        (new ManageOrganization)->removeMember($this->user(), $organization, $userId);
         Flux::toast(text: __('Removed. They can no longer see this budget.'));
+    }
+
+    /** Hands the organization to another member; you stay on as a member. */
+    public function makeOwner(int $userId): void
+    {
+        $next = (new ManageOrganization)->transferOwnership($this->user(), $this->owned(), $userId);
+        Flux::toast(variant: 'success', text: __(':name is the owner now. You are a member.', ['name' => $next->name]));
     }
 
     public function leave(): void
@@ -210,12 +218,13 @@ new #[Title('Organizations')] class extends Component {
                                     <div class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $member->email }} · {{ $role === 'owner' ? __('Owner') : __('Member') }}</div>
                                 </div>
                                 @if ($isOwner && $member->id !== $user->id)
+                                    <flux:button size="sm" variant="ghost" wire:click="makeOwner({{ $member->id }})" wire:confirm="{{ __('Make :name the owner? They will manage people and settings, and you will become a member.', ['name' => $member->name]) }}" data-test="org-make-owner">{{ __('Make owner') }}</flux:button>
                                     <flux:button size="sm" variant="ghost" wire:click="removeMember({{ $member->id }})" wire:confirm="{{ __('Remove :name? They will no longer see this budget.', ['name' => $member->name]) }}" data-test="org-remove">{{ __('Remove') }}</flux:button>
                                 @endif
                             </div>
                         @endforeach
                     </flux:card>
-                    <flux:text class="text-xs">{{ __('Members can do everything with the money: entries, budgets, accounts and imports. Only the owner can invite or remove people, rename or delete the organization.') }}</flux:text>
+                    <flux:text class="text-xs">{{ __('Members can do everything with the money: entries, budgets, accounts and imports. Only the owner can invite or remove people, hand the organization to someone else, rename it or delete it.') }}</flux:text>
                 </div>
 
                 @if ($isOwner)

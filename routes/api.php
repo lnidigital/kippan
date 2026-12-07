@@ -26,6 +26,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('user', [AuthController::class, 'user'])->name('user');
         Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
+        Route::prefix('organizations/{organization}')->whereNumber('organization')->name('organizations.')->group(function () {
+            Route::get('/', [OrganizationController::class, 'show'])->name('show');
+            Route::patch('/', [OrganizationController::class, 'update'])->name('update');
+            Route::delete('/', [OrganizationController::class, 'destroy'])->name('destroy');
+            Route::post('invitations', [OrganizationController::class, 'invite'])->name('invite');
+            Route::delete('invitations/{invitation}', [OrganizationController::class, 'withdraw'])->whereNumber('invitation')->name('withdraw');
+            Route::delete('members/{member}', [OrganizationController::class, 'removeMember'])->whereNumber('member')->name('members.destroy');
+            Route::post('owner', [OrganizationController::class, 'transfer'])->name('transfer');
+        });
         Route::post('user/notices', [NoticeController::class, 'store'])->name('user.notices.store');
 
         Route::get('transactions/{transaction}/comments', [CommentController::class, 'index'])->name('comments.index');
