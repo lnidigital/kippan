@@ -2,6 +2,7 @@
 
 use App\Tallora\Format;
 use App\Tallora\Ledger;
+use App\Tallora\Perks\CreditTracker;
 use App\Tallora\Today;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -38,6 +39,22 @@ new #[Title('Today')] class extends Component {
             ->get();
     }
 
+    /**
+     * Card credits with money left and the reset close.
+     *
+     * @return list<\App\Tallora\Perks\CreditState>
+     */
+    #[Computed]
+    public function creditsEnding(): array
+    {
+        $perks = Auth::user()->organization()->cardPerks()->where('kind', 'credit')->get();
+
+        return array_values(array_filter(
+            CreditTracker::states($this->ledger, $perks),
+            fn ($c) => $c->endingSoon(),
+        ));
+    }
+
     #[Computed]
     public function ledger(): Ledger
     {
@@ -56,7 +73,7 @@ new #[Title('Today')] class extends Component {
     #[On('ledger-changed')]
     public function refreshLedger(): void
     {
-        unset($this->ledger, $this->needsLook);
+        unset($this->ledger, $this->needsLook, $this->creditsEnding);
     }
 
     /** The "No budget set yet" card, closed for good. */
@@ -145,6 +162,27 @@ new #[Title('Today')] class extends Component {
 
     @if ($openEntry)
         <div x-init="setTimeout(() => $dispatch('open-entry', { id: {{ \Illuminate\Support\Js::from($openEntry) }} }), 250)"></div>
+    @endif
+
+    {{-- Card credits that will go unused unless spent before they reset. --}}
+    @if ($this->creditsEnding !== [])
+        <section data-test="credits-ending">
+            <div class="mb-2 flex items-baseline justify-between">
+                <flux:heading>{{ __('Card credits ending soon') }}</flux:heading>
+                <flux:link :href="route('ledger.perks')" wire:navigate class="text-xs">{{ __('Card perks') }}</flux:link>
+            </div>
+            <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+                @foreach ($this->creditsEnding as $c)
+                    <a href="{{ route('ledger.perks') }}" wire:navigate class="flex items-center justify-between gap-3 py-3" wire:key="ending-{{ $c->perk->id }}">
+                        <div class="min-w-0">
+                            <div class="truncate font-medium">{{ $c->perk->name }}</div>
+                            <flux:text size="sm">{{ $c->cardName }} · {{ $c->daysLeft === 0 ? __('ends today') : __('ends in :n days', ['n' => $c->daysLeft]) }}</flux:text>
+                        </div>
+                        <span class="shrink-0 font-semibold tabular-nums text-amber-600 dark:text-amber-400">{{ __(':left left', ['left' => Format::money($c->leftCents(), $this->symbol)]) }}</span>
+                    </a>
+                @endforeach
+            </flux:card>
+        </section>
     @endif
 
     {{-- Questions about entries, waiting for an answer. --}}

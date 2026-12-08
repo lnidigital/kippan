@@ -135,6 +135,14 @@ class Organization extends Model
     }
 
     /**
+     * @return HasMany<CardPerk, $this>
+     */
+    public function cardPerks(): HasMany
+    {
+        return $this->hasMany(CardPerk::class);
+    }
+
+    /**
      * @return HasMany<ImportBatch, $this>
      */
     public function importBatches(): HasMany

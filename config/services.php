@@ -14,6 +14,13 @@ return [
     |
     */
 
+    // Reads card benefits pasted on Me → Card perks. Without a key, perks
+    // are entered by hand.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'perks_model' => env('KIPPAN_PERKS_MODEL', 'claude-opus-5-5'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

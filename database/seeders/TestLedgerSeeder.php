@@ -75,6 +75,18 @@ class TestLedgerSeeder extends Seeder
             }
         }
 
+        // Perks on the card: a credit Spotify uses most of, a dining reward, the fee.
+        $organization->cardPerks()->delete();
+        foreach ([
+            ['kind' => 'credit', 'name' => 'Streaming credit', 'amount_cents' => 1500, 'cadence' => 'monthly', 'merchant' => 'Spotify'],
+            ['kind' => 'credit', 'name' => 'Rideshare credit', 'amount_cents' => 1000, 'cadence' => 'monthly', 'merchant' => 'Uber'],
+            ['kind' => 'reward', 'name' => '3% on dining', 'rate_bp' => 300, 'category_client_id' => 'cat-eating-out'],
+            ['kind' => 'reward', 'name' => '1% on everything else', 'rate_bp' => 100],
+            ['kind' => 'fee', 'name' => 'Annual fee', 'amount_cents' => 9500, 'month' => 3],
+        ] as $perk) {
+            $organization->cardPerks()->create($perk + ['account_client_id' => 'acc-card']);
+        }
+
         $organization->importBatches()->delete();
         $card = array_values(array_filter($txns, fn ($t) => $t['accountId'] === 'acc-card' && ($t['transferId'] ?? null) === null));
         $today = Today::for($user);
