@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\Tallora\RestoreBackup;
 use App\Actions\Tallora\UpdateSettings;
+use App\Models\ImportBatch;
 use App\Models\User;
 use App\Tallora\Day;
 use App\Tallora\Today;
@@ -42,6 +43,7 @@ class TestLedgerSeeder extends Seeder
 
         (new UpdateSettings)->handle($user, ['currencySymbol' => '$', 'periodStartDay' => 1]);
         (new RestoreBackup)->handle($user, $stores);
+        $this->extras($user, $stores['transactions']['items']);
 
         $this->command->info(sprintf(
             'Test data for %s: %d accounts, %d categories, %d envelopes, %d recurring rules, %d entries.',
@@ -52,6 +54,59 @@ class TestLedgerSeeder extends Seeder
             count($stores['bills']['items']),
             count($stores['transactions']['items']),
         ));
+    }
+
+    /**
+     * What a backup does not carry: an open question with a comment, and two
+     * bank files in the import history built from the card's own entries.
+     *
+     * @param  list<array<string, mixed>>  $txns
+     */
+    private function extras(User $user, array $txns): void
+    {
+        $organization = $user->organization();
+
+        $lunch = collect($txns)->last(fn ($t) => $t['categoryId'] === 'cat-eating-out' && $t['note'] !== 'Starbucks');
+        if ($lunch !== null) {
+            $entry = $organization->transactions()->where('client_id', $lunch['id'])->first();
+            if ($entry !== null) {
+                $entry->comments()->create(['user_id' => $user->id, 'body' => 'Was this the team lunch? It might be a work expense.']);
+                $entry->flagForLook($user);
+            }
+        }
+
+        $organization->importBatches()->delete();
+        $card = array_values(array_filter($txns, fn ($t) => $t['accountId'] === 'acc-card' && ($t['transferId'] ?? null) === null));
+        $today = Today::for($user);
+
+        foreach ([[60, 31], [30, 0]] as [$from, $to]) {
+            $first = Day::encode(Day::plus($today, -$from));
+            $last = Day::encode(Day::plus($today, -$to));
+            $rows = array_values(array_filter($card, fn ($t) => $t['date'] >= $first && $t['date'] <= $last));
+            usort($rows, fn ($a, $b) => strcmp($b['date'], $a['date']));
+
+            $csv = "Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n";
+            foreach ($rows as $t) {
+                $date = Day::parse($t['date']);
+                $csv .= sprintf("%s,%s,%s,,Sale,%.2f,\n", $date->format('m/d/Y'), Day::plus($date, 1)->format('m/d/Y'), strtoupper($t['note']), $t['amountCents'] / 100);
+            }
+
+            $organization->importBatches()->create([
+                'user_id' => $user->id,
+                'account_client_id' => 'acc-card',
+                'account_name' => 'Chase Freedom',
+                'filename' => 'Chase_Activity_'.str_replace('-', '', $first).'_'.str_replace('-', '', $last).'.CSV',
+                'bank' => 'Chase credit card',
+                'row_count' => count($rows),
+                'imported_count' => count($rows),
+                'first_date' => $rows === [] ? null : $rows[count($rows) - 1]['date'],
+                'last_date' => $rows[0]['date'] ?? null,
+                'size' => strlen($csv),
+                'contents' => ImportBatch::pack($csv),
+                'created_at' => Day::plus($today, -$to)->setTime(19, 30),
+                'updated_at' => Day::plus($today, -$to)->setTime(19, 30),
+            ]);
+        }
     }
 
     /**
@@ -202,6 +257,20 @@ class TestLedgerSeeder extends Seeder
             if ($chance(0.12)) {
                 $add($date, -$cents(300, 2000), 'acc-cash', $pick(['cat-eating-out', 'cat-fun', 'cat-transport']), $pick(['Farmers market', 'Food truck', 'Parking']));
             }
+        }
+
+        // Left uncategorized, as a bank import often leaves them: the same note
+        // more than once, so setting one offers to set the rest.
+        foreach ([
+            [2, -6842, "Trader Joe's"], [9, -5120, "TRADER JOE'S"], [16, -7433, "Trader Joe's "],
+            [4, -4890, 'Shell'], [11, -5210, 'shell'],
+            [6, -3299, 'Amazon'], [13, -1899, 'Amazon'], [13, 1899, 'Amazon'],
+            [3, -625, 'Blue Bottle Coffee'], [8, -575, 'Blue Bottle Coffee'],
+            [5, -4000, 'Venmo'], [12, -2500, 'Venmo'],
+        ] as $i => [$daysAgo, $amount, $note]) {
+            $txns[] = ['id' => sprintf('txn-uncat-%03d', $i + 1), 'date' => Day::encode(Day::plus($today, -$daysAgo)),
+                'accountId' => $note === 'Venmo' ? 'acc-checking' : 'acc-card', 'amountCents' => $amount,
+                'kind' => $amount < 0 ? 'expense' : 'income', 'categoryId' => null, 'note' => $note];
         }
 
         return [

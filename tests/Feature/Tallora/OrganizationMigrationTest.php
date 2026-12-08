@@ -17,7 +17,11 @@ class OrganizationMigrationTest extends TestCase
         $user = User::factory()->withLedgerSettings(15, '£')->create();
         $user->accounts()->create(['client_id' => 'acc-1', 'name' => 'Main', 'kind' => 'checking', 'opening_cents' => 100]);
 
-        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+        // Back to just before the organizations migration, however many came after it.
+        $files = array_map('basename', glob(database_path('migrations/*.php')));
+        sort($files);
+        $steps = count($files) - (int) array_search('2026_12_08_100000_move_ledgers_to_organizations.php', $files, true);
+        $this->artisan('migrate:rollback', ['--step' => $steps])->assertSuccessful();
 
         $this->assertFalse(Schema::hasTable('organizations'));
         $this->assertSame([$user->id, 15, '£'], [
