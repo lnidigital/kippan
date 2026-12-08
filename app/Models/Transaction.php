@@ -6,6 +6,7 @@ use App\Enums\TransactionKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -39,15 +40,23 @@ class Transaction extends Model
     {
         // Deleting one half of a transfer alone would leave the ledger out by
         // the transfer amount, so its partner goes with it.
+        // Attached files go with the entry: the database drops the rows by
+        // itself, but not the files they point at.
+        static::deleting(function (Transaction $transaction): void {
+            TransactionAttachment::purge(TransactionAttachment::query()->where('transaction_id', $transaction->id));
+        });
+
         static::deleted(function (Transaction $transaction): void {
             if ($transaction->transfer_id === null) {
                 return;
             }
 
-            static::query()
+            $partner = static::query()
                 ->where('organization_id', $transaction->organization_id)
-                ->where('transfer_id', $transaction->transfer_id)
-                ->delete();
+                ->where('transfer_id', $transaction->transfer_id);
+
+            TransactionAttachment::purge(TransactionAttachment::query()->whereIn('transaction_id', (clone $partner)->select('id')));
+            $partner->delete();
         });
     }
 
@@ -114,5 +123,21 @@ class Transaction extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(TransactionComment::class);
+    }
+
+    /**
+     * @return BelongsToMany<Tag, $this>
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->orderBy('name');
+    }
+
+    /**
+     * @return HasMany<TransactionAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(TransactionAttachment::class);
     }
 }

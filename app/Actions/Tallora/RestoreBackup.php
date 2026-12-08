@@ -5,6 +5,7 @@ namespace App\Actions\Tallora;
 use App\Enums\AccountKind;
 use App\Enums\Cadence;
 use App\Enums\TransactionKind;
+use App\Models\TransactionAttachment;
 use App\Models\User;
 use App\Tallora\LedgerRules;
 use Illuminate\Support\Carbon;
@@ -122,6 +123,8 @@ class RestoreBackup
     {
         return DB::transaction(function () use ($user, $stores) {
             // Children first, so no foreign key is left pointing at a deleted row.
+            // A backup carries no attachments, so the old ones go with the entries.
+            TransactionAttachment::purge(TransactionAttachment::query()->where('organization_id', $user->organization()->id));
             $user->transactions()->delete();
             $user->billRules()->delete();
             $user->envelopes()->delete();

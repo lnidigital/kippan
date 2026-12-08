@@ -214,5 +214,6 @@ new #[Title('Insights')] class extends LedgerComponent {
         @endif
     </section>
 
-    <livewire:ledger.entry-form />
+    {{-- Keyed so a refresh of the page never redraws the open dialog. --}}
+    <livewire:ledger.entry-form wire:key="entry-form" />
 </div>

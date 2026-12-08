@@ -49,6 +49,10 @@ new #[Title('Activity')] class extends Component {
     #[Url(as: 'category', except: '')]
     public string $categoryId = '';
 
+    /** A tag name; only entries carrying it are shown. */
+    #[Url(as: 'tag', except: '')]
+    public string $tag = '';
+
     public int $limit = self::PAGE;
 
     /** Whether the checkboxes for changing several entries at once are showing. */
@@ -71,7 +75,7 @@ new #[Title('Activity')] class extends Component {
     #[On('ledger-changed')]
     public function refreshLedger(): void
     {
-        unset($this->ledger, $this->matching);
+        unset($this->ledger, $this->matching, $this->recurring, $this->needsLook, $this->withFiles, $this->tagsByEntry);
 
         // An entry deleted from its dialog can't stay ticked.
         $ids = array_map(fn (Txn $t) => $t->id, $this->ledger->txns());
@@ -80,7 +84,7 @@ new #[Title('Activity')] class extends Component {
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['query', 'filter', 'accountId', 'categoryId'], true)) {
+        if (in_array($property, ['query', 'filter', 'accountId', 'categoryId', 'tag'], true)) {
             // A changed filter could hide ticked entries; acting on what can't be seen is a trap.
             $this->limit = self::PAGE;
             $this->clearSelection();
@@ -277,7 +281,7 @@ new #[Title('Activity')] class extends Component {
 
     public function clearNarrowing(): void
     {
-        $this->reset('query', 'filter', 'accountId', 'categoryId', 'limit');
+        $this->reset('query', 'filter', 'accountId', 'categoryId', 'tag', 'limit');
     }
 
     public function showMore(): void
@@ -287,19 +291,95 @@ new #[Title('Activity')] class extends Component {
 
     public function hasNarrowing(): bool
     {
-        return $this->query !== '' || $this->filter !== 'all' || $this->accountId !== '' || $this->categoryId !== '';
+        return $this->query !== '' || $this->filter !== 'all' || $this->accountId !== '' || $this->categoryId !== '' || $this->tag !== '';
     }
 
     /**
      * @return list<Txn>
      */
+    /**
+     * Entries that look like a charge of a recurring rule, by id => rule name.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function recurring(): array
+    {
+        $history = new \App\Tallora\Recurring\RuleHistory($this->ledger);
+        $out = [];
+
+        foreach ($this->ledger->bills() as $rule) {
+            foreach ($history->charges($rule, PHP_INT_MAX) as $t) {
+                $out[$t->id] ??= $rule->name;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Tag names by entry id, for the chips on each row and for search.
+     *
+     * @return array<string, list<string>>
+     */
+    #[Computed]
+    public function tagsByEntry(): array
+    {
+        $out = [];
+
+        \Illuminate\Support\Facades\DB::table('tag_transaction')
+            ->join('tags', 'tags.id', '=', 'tag_transaction.tag_id')
+            ->join('transactions', 'transactions.id', '=', 'tag_transaction.transaction_id')
+            ->where('tags.organization_id', Auth::user()->organization()->id)
+            ->orderBy('tags.name')
+            ->get(['transactions.client_id', 'tags.name'])
+            ->each(function ($row) use (&$out) {
+                $out[$row->client_id][] = $row->name;
+            });
+
+        return $out;
+    }
+
+    /**
+     * Entries with photos or documents attached.
+     *
+     * @return array<string, true>
+     */
+    #[Computed]
+    public function withFiles(): array
+    {
+        return \App\Models\Transaction::query()
+            ->where('organization_id', Auth::user()->organization()->id)
+            ->whereHas('attachments')
+            ->pluck('client_id')
+            ->mapWithKeys(fn ($id) => [$id => true])
+            ->all();
+    }
+
+    /**
+     * Entries someone asked about that nobody has answered yet.
+     *
+     * @return array<string, true>
+     */
+    #[Computed]
+    public function needsLook(): array
+    {
+        return \App\Models\Transaction::query()
+            ->where('organization_id', Auth::user()->organization()->id)
+            ->whereNotNull('needs_look_at')
+            ->pluck('client_id')
+            ->mapWithKeys(fn ($id) => [$id => true])
+            ->all();
+    }
+
     #[Computed]
     public function matching(): array
     {
         $ledger = $this->ledger;
         $q = mb_strtolower(trim($this->query));
+        $tags = $q === '' && $this->tag === '' ? [] : $this->tagsByEntry;
 
-        return array_values(array_filter($ledger->txns(), function (Txn $t) use ($ledger, $q) {
+        return array_values(array_filter($ledger->txns(), function (Txn $t) use ($ledger, $q, $tags) {
             $kindMatches = match ($this->filter) {
                 'out' => $t->kind === TransactionKind::Expense,
                 'in' => $t->kind === TransactionKind::Income,
@@ -310,15 +390,17 @@ new #[Title('Activity')] class extends Component {
             if (! $kindMatches
                 || ($this->accountId !== '' && $t->accountId !== $this->accountId)
                 || ($this->categoryId === self::UNCATEGORIZED && ($t->categoryId !== null || $t->transferId !== null))
-                || ($this->categoryId !== '' && $this->categoryId !== self::UNCATEGORIZED && $t->categoryId !== $this->categoryId)) {
+                || ($this->categoryId !== '' && $this->categoryId !== self::UNCATEGORIZED && $t->categoryId !== $this->categoryId)
+                || ($this->tag !== '' && ! in_array($this->tag, $tags[$t->id] ?? [], true))) {
                 return false;
             }
 
-            // What a person would type: the note, the category and the account.
+            // What a person would type: the note, the category, the account or a tag.
             return $q === ''
                 || str_contains(mb_strtolower($t->note), $q)
                 || str_contains(mb_strtolower($ledger->categoryName($t->categoryId)), $q)
-                || str_contains(mb_strtolower($ledger->account($t->accountId)?->name ?? ''), $q);
+                || str_contains(mb_strtolower($ledger->account($t->accountId)?->name ?? ''), $q)
+                || array_any($tags[$t->id] ?? [], fn (string $tag) => str_contains($tag, ltrim($q, '#')));
         }));
     }
 
@@ -402,8 +484,22 @@ new #[Title('Activity')] class extends Component {
             </flux:select>
         </div>
 
+        @php
+            $tagNames = auth()->user()->organization()->tags()->orderBy('name')->pluck('name');
+        @endphp
+        @if ($tagNames->isNotEmpty() || $tag !== '')
+            <div class="w-40">
+                <flux:select wire:model.live="tag" size="sm" data-test="activity-tag">
+                    <flux:select.option value="">{{ __('Any tag') }}</flux:select.option>
+                    @foreach ($tagNames as $tagName)
+                        <flux:select.option :value="$tagName">#{{ $tagName }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        @endif
+
         <div class="min-w-48 flex-1">
-            <flux:input wire:model.live.debounce.300ms="query" size="sm" icon="magnifying-glass" :placeholder="__('Search notes, categories, accounts')" clearable data-test="activity-search" />
+            <flux:input wire:model.live.debounce.300ms="query" size="sm" icon="magnifying-glass" :placeholder="__('Search notes, categories, accounts, tags')" clearable data-test="activity-search" />
         </div>
 
         @if ($this->hasNarrowing())
@@ -499,6 +595,12 @@ new #[Title('Activity')] class extends Component {
                             :neutral="$txn->transferId !== null"
                             :hue="$ledger->category($txn->categoryId)?->hueIndex"
                             :icon="$txn->transferId ? 'arrows-right-left' : null"
+                            :tags="$this->tagsByEntry[$txn->id] ?? []"
+                            :marks="array_values(array_filter([
+                                isset($this->needsLook[$txn->id]) ? ['flag', __('Needs a look')] : null,
+                                isset($this->withFiles[$txn->id]) ? ['paper-clip', __('Has photos or documents')] : null,
+                                isset($this->recurring[$txn->id]) ? ['arrow-path', __('Recurring: :name', ['name' => $this->recurring[$txn->id]])] : null,
+                            ]))"
                         />
                     </button>
                     </div>
@@ -521,5 +623,6 @@ new #[Title('Activity')] class extends Component {
         </div>
     @endif
 
-    <livewire:ledger.entry-form />
+    {{-- Keyed so a refresh of the page never redraws the open dialog. --}}
+    <livewire:ledger.entry-form wire:key="entry-form" />
 </div>

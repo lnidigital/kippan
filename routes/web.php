@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Tallora\AttachmentFileController;
 use App\Http\Controllers\Tallora\EntryLinkController;
 use App\Http\Controllers\Tallora\ExportController;
+use App\Http\Controllers\Tallora\ImportFileController;
 use App\Http\Controllers\Tallora\InvitationController;
 use App\Http\Controllers\Tallora\SwitchOrganizationController;
 use App\Http\Controllers\Tallora\TimezoneController;
@@ -30,6 +32,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->whereNumber('organization')->name('organizations.switch');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');
+    Route::get('settings/import/{batch}/file', ImportFileController::class)->whereNumber('batch')->name('ledger.import.file');
+    Route::get('attachments/{attachment}', AttachmentFileController::class)->whereNumber('attachment')->name('ledger.attachment');
 
     Route::post('timezone', TimezoneController::class)->name('timezone');
 });

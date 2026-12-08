@@ -11,6 +11,7 @@ use Flux\Flux;
 use Livewire\Attributes\Title;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use App\Models\ImportBatch;
 
 /**
  * Imports a bank's CSV export into one account.
@@ -110,14 +111,60 @@ new #[Title('Import')] class extends LedgerComponent {
     public function import(): void
     {
         $csv = $this->csv();
-        $count = (new ImportTransactions)->handle($this->user(), (string) $this->accountId, $this->rows, $csv->signature(), Layout::fromArray($this->layout));
+        $layout = Layout::fromArray($this->layout);
+        $count = (new ImportTransactions)->handle($this->user(), (string) $this->accountId, $this->rows, $csv->signature(), $layout);
 
         $account = $this->ledger->account($this->accountId)?->name ?? '';
+        $this->remember($account, $layout->name, $count);
         $this->reset('file', 'rows', 'layout', 'savedLayout', 'showImported');
         $this->step = 'upload';
 
         Flux::toast(variant: 'success', text: __(':count imported into :account.', ['count' => Format::plural($count, 'entry', 'entries'), 'account' => $account]));
         $this->ledgerChanged();
+    }
+
+    /**
+     * Keeps the file and what was in it, for the history below the upload.
+     */
+    private function remember(string $account, string $bank, int $imported): void
+    {
+        $bytes = (string) $this->file?->get();
+        $dates = array_values(array_filter(array_column($this->rows, 'date'), fn ($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1));
+        sort($dates);
+
+        $this->user()->organization()->importBatches()->create([
+            'user_id' => $this->user()->id,
+            'account_client_id' => (string) $this->accountId,
+            'account_name' => $account,
+            'filename' => mb_substr($this->file?->getClientOriginalName() ?: 'import.csv', 0, 255),
+            'bank' => $bank !== '' ? $bank : null,
+            'row_count' => count($this->rows),
+            'imported_count' => $imported,
+            'first_date' => $dates[0] ?? null,
+            'last_date' => $dates === [] ? null : $dates[count($dates) - 1],
+            'size' => strlen($bytes),
+            'contents' => ImportBatch::pack($bytes),
+        ]);
+    }
+
+    /**
+     * Earlier imports into this organization, newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, ImportBatch>
+     */
+    #[\Livewire\Attributes\Computed]
+    public function history(): \Illuminate\Support\Collection
+    {
+        return $this->user()->organization()->importBatches()->with('user:id,name')->latest()->latest('id')->limit(50)->get();
+    }
+
+    /**
+     * Forgets a file. The entries it brought in stay.
+     */
+    public function forgetImport(int $id): void
+    {
+        $this->user()->organization()->importBatches()->whereKey($id)->delete();
+        unset($this->history);
     }
 
     /**
@@ -206,6 +253,63 @@ new #[Title('Import')] class extends LedgerComponent {
                         {{ __('On your bank’s website, open the account’s activity, choose Download or Export, and pick CSV (sometimes called Spreadsheet or Excel). Chase, American Express, Capital One, Citi, Discover, Bank of America and Wells Fargo files are recognized; any other bank’s file works too, after you confirm its columns once.') }}
                     </flux:text>
                 </div>
+
+                <section class="space-y-3" data-test="import-history">
+                    <flux:heading size="lg">{{ __('Earlier imports') }}</flux:heading>
+
+                    @if ($this->history->isEmpty())
+                        <flux:text class="text-sm">{{ __('Files you import are listed here, with the dates they cover, so you can see what is in already and download the file again.') }}</flux:text>
+                    @else
+                        <div class="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
+                            <table class="w-full text-sm">
+                                <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                    <tr>
+                                        <th class="px-3 py-2">{{ __('Activity dates') }}</th>
+                                        <th class="px-3 py-2">{{ __('Account') }}</th>
+                                        <th class="px-3 py-2">{{ __('File') }}</th>
+                                        <th class="px-3 py-2 text-right">{{ __('Entries') }}</th>
+                                        <th class="px-3 py-2">{{ __('Imported') }}</th>
+                                        <th class="px-3 py-2"></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                                    @foreach ($this->history as $batch)
+                                        <tr wire:key="batch-{{ $batch->id }}" data-test="import-history-row">
+                                            <td class="whitespace-nowrap px-3 py-2 font-medium" data-test="import-history-range">
+                                                @if ($batch->first_date)
+                                                    {{ $batch->first_date->format('j M Y') }} – {{ $batch->last_date->format('j M Y') }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
+                                            <td class="px-3 py-2">{{ $batch->account_name }}</td>
+                                            <td class="max-w-56 px-3 py-2">
+                                                <div class="truncate" title="{{ $batch->filename }}">{{ $batch->filename }}</div>
+                                                @if ($batch->bank)
+                                                    <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $batch->bank }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                                {{ __(':imported of :rows', ['imported' => $batch->imported_count, 'rows' => $batch->row_count]) }}
+                                            </td>
+                                            <td class="whitespace-nowrap px-3 py-2 text-zinc-500 dark:text-zinc-400">
+                                                <span title="{{ $batch->created_at->timezone(auth()->user()->timezone ?: config('app.timezone'))->format('j M Y, H:i') }}">{{ $batch->created_at->diffForHumans() }}</span>
+                                                @if ($batch->user && $batch->user->id !== auth()->id())
+                                                    · {{ $batch->user->name }}
+                                                @endif
+                                            </td>
+                                            <td class="whitespace-nowrap px-3 py-2 text-right">
+                                                <flux:button size="sm" icon="arrow-down-tray" :href="route('ledger.import.file', $batch->id)" data-test="import-history-download">{{ __('Download') }}</flux:button>
+                                                <flux:button size="sm" variant="ghost" icon="trash" wire:click="forgetImport({{ $batch->id }})" wire:confirm="{{ __('Remove this file from the history? The entries it brought in stay.') }}" :aria-label="__('Remove from history')" data-test="import-history-forget" />
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <flux:text class="text-xs">{{ __('“Entries” is how many rows were imported out of the rows in the file; the rest were skipped, already in, or not entries.') }}</flux:text>
+                    @endif
+                </section>
             @elseif ($step === 'layout')
                 <div class="space-y-5" data-test="import-layout">
                     <flux:callout icon="table-cells">

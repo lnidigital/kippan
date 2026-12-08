@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupController;
 use App\Http\Controllers\Api\V1\BillRuleController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Api\V1\EnvelopeController;
 use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Controllers\Api\V1\TagController;
 use App\Http\Controllers\Api\V1\TransactionController;
 use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Middleware\UseApiOrganization;
@@ -41,6 +43,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('transactions/{transaction}/comments', [CommentController::class, 'store'])->name('comments.store');
         Route::put('transactions/{transaction}/needs-look', [CommentController::class, 'flag'])->name('comments.flag');
         Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->whereNumber('comment')->name('comments.destroy');
+
+        Route::get('entry-extras', [TagController::class, 'extras'])->name('entry-extras');
+        Route::post('transactions/{transaction}/tags', [TagController::class, 'store'])->name('tags.store');
+        Route::delete('transactions/{transaction}/tags/{name}', [TagController::class, 'destroy'])->name('tags.destroy');
+
+        Route::get('transactions/{transaction}/attachments', [AttachmentController::class, 'index'])->name('attachments.index');
+        Route::post('transactions/{transaction}/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
+        Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->whereNumber('attachment')->name('attachments.show');
+        Route::delete('attachments/{attachment}', [AttachmentController::class, 'destroy'])->whereNumber('attachment')->name('attachments.destroy');
         Route::get('needs-look', [CommentController::class, 'open'])->name('needs-look.index');
 
         Route::get('settings', [SettingsController::class, 'show'])->name('settings.show');

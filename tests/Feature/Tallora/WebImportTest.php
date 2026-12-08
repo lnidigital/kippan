@@ -229,4 +229,42 @@ class WebImportTest extends TestCase
         $this->assertSame(['error', 'error'], array_column($page->get('rows'), 'status'));
         $page->assertSee('could not be read');
     }
+
+    public function test_each_import_is_kept_with_its_dates_and_can_be_downloaded(): void
+    {
+        $rows = "09/17/2026,09/18/2026,STARBUCKS STORE 12345,Food & Drink,Sale,-5.75,\n".
+            "09/02/2026,09/03/2026,WHOLEFDS MKT 10234,Groceries,Sale,-82.10,\n".
+            "08/28/2026,08/28/2026,Payment Thank You-Mobile,,Payment,250.00,\n";
+
+        Livewire::test('pages::settings.import')->set('file', $this->chase($rows))->call('review')->call('import')
+            ->assertSee('Earlier imports')
+            ->assertSee('28 Aug 2026 – 17 Sep 2026')
+            ->assertSee('Chase_Activity.CSV')
+            ->assertSee('2 of 3');
+
+        $batch = $this->user->organization()->importBatches()->sole();
+        $this->assertSame('Chase Freedom', $batch->account_name);
+        $this->assertSame(self::CHASE_HEADER.$rows, $batch->bytes());
+        $this->assertArrayNotHasKey('contents', $batch->toArray());
+
+        $download = $this->get(route('ledger.import.file', $batch->id))->assertOk();
+        $this->assertSame(self::CHASE_HEADER.$rows, $download->streamedContent());
+        $this->assertStringContainsString('Chase_Activity.CSV', (string) $download->headers->get('content-disposition'));
+
+        // Nobody outside the organization can download it.
+        $this->actingAs(User::factory()->create())->get(route('ledger.import.file', $batch->id))->assertNotFound();
+    }
+
+    public function test_removing_a_file_from_the_history_keeps_its_entries(): void
+    {
+        Livewire::test('pages::settings.import')
+            ->set('file', $this->chase("09/17/2026,09/18/2026,STARBUCKS STORE 12345,Food & Drink,Sale,-5.75,\n"))
+            ->call('review')->call('import');
+        $batch = $this->user->organization()->importBatches()->sole();
+
+        Livewire::test('pages::settings.import')->call('forgetImport', $batch->id)->assertDontSee('Chase_Activity.CSV');
+
+        $this->assertSame(0, $this->user->organization()->importBatches()->count());
+        $this->assertSame(1, $this->user->transactions()->where('note', 'STARBUCKS STORE 12345')->count());
+    }
 }

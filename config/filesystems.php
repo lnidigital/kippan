@@ -28,6 +28,14 @@ return [
     |
     */
 
+    /*
+    | Where photos and documents attached to entries are kept: the local
+    | (private) disk on a developer's machine, s3 in production, where the
+    | server's own disk is wiped on every deploy.
+    */
+
+    'attachments' => env('ATTACHMENTS_DISK', 'local'),
+
     'disks' => [
 
         'local' => [

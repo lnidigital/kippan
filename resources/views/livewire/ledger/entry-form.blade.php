@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Tallora\AttachFile;
 use App\Actions\Tallora\ConvertToTransfer;
+use App\Actions\Tallora\TagEntry;
 use App\Actions\Tallora\PostComment;
 use App\Actions\Tallora\DeleteTransaction;
 use App\Actions\Tallora\DeleteTransfer;
@@ -10,6 +12,7 @@ use App\Enums\Cadence;
 use App\Actions\Tallora\UpsertTransaction;
 use App\Enums\TransactionKind;
 use App\Models\Transaction;
+use App\Models\TransactionAttachment;
 use App\Models\TransactionComment;
 use App\Models\User;
 use App\Tallora\ClientId;
@@ -28,6 +31,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Adding or changing an entry: the app's keypad screen as a dialog.
@@ -43,6 +47,8 @@ use Livewire\Component;
  * it can only be deleted, which removes both halves.
  */
 new class extends Component {
+    use WithFileUploads;
+
     /** The app id of the entry being changed, or null for a new one. */
     public ?string $editingId = null;
 
@@ -59,6 +65,32 @@ new class extends Component {
      * @var array{categoryId: string, category: string, note: string, ids: list<string>, message: string}|null
      */
     public ?array $sameNote = null;
+
+    /**
+     * Files being attached from the details view; saved as soon as they are
+     * picked.
+     *
+     * @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile>
+     */
+    public array $uploads = [];
+
+    /** The tag being typed in the details view. */
+    public string $tag = '';
+
+    /**
+     * Which of the offered entries are ticked: all of them to start with, so
+     * one that is not really the same shop can be left out.
+     *
+     * @var list<string>
+     */
+    public array $sameNoteChecked = [];
+
+    /**
+     * Whether something was changed from the details view. The page behind is
+     * refreshed when the dialog closes rather than at once: refreshing it while
+     * the dialog is open can redraw the page and close the dialog.
+     */
+    public bool $dirty = false;
 
     /** A comment being written in the details. */
     public string $comment = '';
@@ -89,7 +121,8 @@ new class extends Component {
         unset($this->ledger);
         $this->resetErrorBag();
         unset($this->comments);
-        $this->reset('sameNote', 'editingId', 'transferId', 'viewing', 'comment', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
+        $this->closed();
+        $this->reset('tag', 'uploads', 'sameNote', 'sameNoteChecked', 'editingId', 'transferId', 'viewing', 'comment', 'amount', 'note', 'toAccountId', 'repeats', 'cadence');
 
         $ledger = $this->ledger;
         $existing = $id === null ? null : $this->find($id);
@@ -246,10 +279,6 @@ new class extends Component {
     }
 
     /**
-     * Whether other uncategorized entries share this entry's note; if so the
-     * dialog asks about them before closing.
-     */
-    /**
      * Earlier entries with the same note as the one being viewed, newest
      * first: the last few times at this shop, say.
      *
@@ -284,6 +313,10 @@ new class extends Component {
         return $out;
     }
 
+    /**
+     * Whether other uncategorized entries share this entry's note; if so the
+     * dialog asks about them before closing.
+     */
     private function offerSameNote(string $note, string $message): bool
     {
         $category = $this->ledger->category($this->categoryId);
@@ -309,10 +342,85 @@ new class extends Component {
             return false;
         }
 
+        // The page behind is refreshed when the question is answered (finish):
+        // refreshing it now can redraw the page under the open dialog and close
+        // it, as happened on Activity with a category filter on.
         $this->sameNote = ['categoryId' => $category->id, 'category' => $category->name, 'note' => $note, 'ids' => $ids, 'message' => $message];
-        $this->dispatch('ledger-changed');
+        $this->sameNoteChecked = $ids;
 
         return true;
+    }
+
+    /**
+     * Account or category changed straight from the details view, without the
+     * edit form. Saved at once; a new category offers the same to other
+     * uncategorized entries with this note, as the form does.
+     */
+    public function updatedAccountId(): void
+    {
+        $this->quickSave();
+    }
+
+    public function updatedCategoryId(): void
+    {
+        $this->quickSave(category: true);
+    }
+
+    private function quickSave(bool $category = false): void
+    {
+        if (! $this->viewing || $this->transferId !== null || $this->editingId === null) {
+            return;
+        }
+
+        $t = $this->ledger->txn($this->editingId);
+
+        if ($t === null || $t->transferId !== null) {
+            return;
+        }
+
+        if ($this->categoryId === '') {
+            $this->categoryId = null;
+        }
+
+        try {
+            (new UpsertTransaction)->handle($this->user(), $t->id, [
+                'date' => Day::encode($t->date),
+                'accountId' => $this->accountId,
+                'amountCents' => $t->amountCents,
+                'kind' => $t->kind->value,
+                'categoryId' => $this->categoryId,
+                'note' => $t->note,
+                'isSample' => $t->isSample,
+            ]);
+        } catch (ValidationException $e) {
+            $this->accountId = $t->accountId;
+            $this->categoryId = $t->categoryId;
+            Flux::toast(variant: 'danger', text: collect($e->errors())->flatten()->first() ?? __('That could not be saved.'));
+
+            return;
+        }
+
+        $this->dirty = true;
+        unset($this->ledger);
+
+        $message = $category ? __('Category saved.') : __('Account saved.');
+
+        if ($category && $this->offerSameNote(trim($t->note), $message)) {
+            $this->sameNote['stay'] = true;
+
+            return;
+        }
+
+        Flux::toast(variant: 'success', text: $message);
+    }
+
+    /** When the dialog closes: refresh the page if the details view changed anything. */
+    public function closed(): void
+    {
+        if ($this->dirty) {
+            $this->dirty = false;
+            $this->dispatch('ledger-changed');
+        }
     }
 
     /** Sets the offered entries to the same category, or leaves them. */
@@ -325,9 +433,10 @@ new class extends Component {
         }
 
         $this->sameNote = null;
+        $stay = $offer['stay'] ?? false;
 
         if (! $apply) {
-            $this->finish($offer['message']);
+            $stay ? Flux::toast(variant: 'success', text: $offer['message']) : $this->finish($offer['message']);
 
             return;
         }
@@ -335,8 +444,11 @@ new class extends Component {
         $user = $this->user();
         $set = 0;
 
-        DB::transaction(function () use ($user, $offer, &$set) {
-            foreach ($offer['ids'] as $id) {
+        $ticked = array_values(array_intersect($offer['ids'], $this->sameNoteChecked));
+        $this->sameNoteChecked = [];
+
+        DB::transaction(function () use ($user, $offer, $ticked, &$set) {
+            foreach ($ticked as $id) {
                 $t = $this->find($id);
 
                 // Skip anything changed since the question was asked.
@@ -357,10 +469,20 @@ new class extends Component {
             }
         });
 
-        $this->finish($offer['message'].' '.__(':entries more set to :category.', [
+        $text = $offer['message'].' '.__(':entries more set to :category.', [
             'entries' => Format::plural($set, 'entry', 'entries'),
             'category' => $offer['category'],
-        ]));
+        ]);
+
+        if ($stay) {
+            $this->dirty = true;
+            unset($this->ledger);
+            Flux::toast(variant: 'success', text: $text);
+
+            return;
+        }
+
+        $this->finish($text);
     }
 
     /**
@@ -414,6 +536,104 @@ new class extends Component {
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, TransactionComment>
      */
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, TransactionAttachment>
+     */
+    #[Computed]
+    public function attachments(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->transaction()?->attachments()->with('user:id,name')->oldest('id')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\Tag>
+     */
+    #[Computed]
+    public function tags(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->transaction()?->tags()->get() ?? new \Illuminate\Database\Eloquent\Collection;
+    }
+
+    /**
+     * Every tag in the organization, for suggestions while typing.
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function tagSuggestions(): array
+    {
+        return $this->user()->organization()->tags()->orderBy('name')->pluck('name')->all();
+    }
+
+    public function addTag(): void
+    {
+        $entry = $this->transaction();
+
+        if ($entry === null) {
+            return;
+        }
+
+        try {
+            (new TagEntry)->add($entry, $this->tag);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['tag' => collect($e->errors())->flatten()->first()]);
+        }
+
+        $this->tag = '';
+        $this->dirty = true;
+        unset($this->tags, $this->tagSuggestions);
+    }
+
+    public function removeTag(int $id): void
+    {
+        $entry = $this->transaction();
+
+        if ($entry !== null) {
+            (new TagEntry)->remove($entry, $id);
+            $this->dirty = true;
+        }
+
+        unset($this->tags, $this->tagSuggestions);
+    }
+
+    /** Saves the files just picked on the entry being viewed. */
+    public function updatedUploads(): void
+    {
+        $entry = $this->transaction();
+        $files = $this->uploads;
+        $this->uploads = [];
+
+        if ($entry === null) {
+            return;
+        }
+
+        $added = 0;
+
+        foreach ($files as $file) {
+            try {
+                (new AttachFile)->handle($this->user(), $entry, $file);
+                $added++;
+            } catch (ValidationException $e) {
+                Flux::toast(variant: 'danger', text: $file->getClientOriginalName().': '.(collect($e->errors())->flatten()->first() ?? __('could not be attached.')));
+            }
+        }
+
+        unset($this->attachments);
+        $this->dirty = $this->dirty || $added > 0;
+
+        if ($added > 0) {
+            Flux::toast(variant: 'success', text: trans_choice('{1} File attached.|[2,*] :count files attached.', $added, ['count' => $added]));
+        }
+    }
+
+    public function removeAttachment(int $id): void
+    {
+        $entry = $this->transaction();
+        $entry?->attachments()->whereKey($id)->first()?->discard();
+        unset($this->attachments);
+        $this->dirty = true;
+    }
+
     #[Computed]
     public function comments(): \Illuminate\Database\Eloquent\Collection
     {
@@ -647,11 +867,12 @@ new class extends Component {
 @endphp
 
 <div>
-    <flux:modal name="entry" class="w-full max-w-lg" data-test="entry-modal">
+    <flux:modal name="entry" class="w-full max-w-lg" wire:close="closed" data-test="entry-modal">
         @if ($sameNote)
             @php
-                $others = array_values(array_filter(array_map(fn ($id) => $ledger->txn($id), array_slice($sameNote['ids'], 0, 5))));
+                $others = array_values(array_filter(array_map(fn ($id) => $ledger->txn($id), $sameNote['ids'])));
                 $count = count($sameNote['ids']);
+                $ticked = count(array_intersect($sameNote['ids'], $sameNoteChecked));
             @endphp
             <div class="space-y-5" data-test="same-note">
                 <div>
@@ -661,25 +882,29 @@ new class extends Component {
                     </flux:text>
                 </div>
 
-                <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+                <flux:card class="max-h-80 divide-y divide-zinc-100 overflow-y-auto py-0 dark:divide-zinc-700">
                     @foreach ($others as $t)
-                        <x-ledger.row
-                            :title="Format::fullDate($t->date)"
-                            :subtitle="$ledger->account($t->accountId)?->name ?? ''"
-                            :cents="$t->amountCents"
-                            :symbol="$symbol"
-                        />
+                        {{-- Untick one that isn't really the same shop to leave it as it is. --}}
+                        <label class="flex cursor-pointer items-center gap-3" wire:key="same-note-{{ $t->id }}">
+                            <input type="checkbox" value="{{ $t->id }}" wire:model.live="sameNoteChecked"
+                                class="size-4 rounded border-zinc-300 text-zinc-900 dark:border-zinc-600" data-test="same-note-check">
+                            <div class="min-w-0 flex-1">
+                                <x-ledger.row
+                                    :title="Format::fullDate($t->date)"
+                                    :subtitle="$ledger->account($t->accountId)?->name ?? ''"
+                                    :cents="$t->amountCents"
+                                    :symbol="$symbol"
+                                />
+                            </div>
+                        </label>
                     @endforeach
-                    @if ($count > count($others))
-                        <flux:text class="py-2 text-xs">{{ __('and :count more', ['count' => $count - count($others)]) }}</flux:text>
-                    @endif
                 </flux:card>
 
                 <div class="flex items-center gap-2">
                     <flux:spacer />
                     <flux:button variant="ghost" wire:click="applySameNote(false)" data-test="same-note-no">{{ __('No, just this one') }}</flux:button>
-                    <flux:button variant="primary" wire:click="applySameNote(true)" data-test="same-note-yes">
-                        {{ trans_choice('{1} Set 1 more|[2,*] Set :count more', $count, ['count' => $count]) }}
+                    <flux:button variant="primary" wire:click="applySameNote(true)" :disabled="$ticked === 0" data-test="same-note-yes">
+                        {{ trans_choice('{0} Set none|{1} Set 1 more|[2,*] Set :count more', $ticked, ['count' => $ticked]) }}
                     </flux:button>
                 </div>
             </div>
@@ -728,8 +953,6 @@ new class extends Component {
                     $rows = [
                         __('Type') => $kind === 'income' ? __('Received') : __('Spent'),
                         __('Date') => Format::fullDate(Day::parse($date)),
-                        __('Account') => $ledger->account($accountId)?->name ?? '—',
-                        __('Category') => $ledger->category($categoryId)?->name ?? __('Uncategorized'),
                     ];
                 @endphp
 
@@ -745,7 +968,101 @@ new class extends Component {
                                 <dd class="text-right font-medium">{{ $value }}</dd>
                             </div>
                         @endforeach
+                        {{-- Changed right here, no edit form needed: saved as soon as it is picked. --}}
+                        <div class="flex items-center justify-between gap-4 py-1.5">
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Account') }}</dt>
+                            <dd class="w-48">
+                                <flux:select wire:model.live="accountId" size="sm" data-test="details-account">
+                                    @foreach ($accounts as $a)
+                                        <flux:select.option :value="$a->id">{{ $a->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4 py-1.5">
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Category') }}</dt>
+                            <dd class="w-48">
+                                <flux:select wire:model.live="categoryId" size="sm" data-test="details-category">
+                                    <flux:select.option value="">{{ __('Uncategorized') }}</flux:select.option>
+                                    @foreach ($categories as $category)
+                                        <flux:select.option :value="$category->id">{{ $category->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                            </dd>
+                        </div>
                     </dl>
+                </div>
+
+                <div class="space-y-2" data-test="entry-tags">
+                    <flux:heading size="sm">{{ __('Tags') }}</flux:heading>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @foreach ($this->tags as $t)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" wire:key="tag-{{ $t->id }}" data-test="entry-tag">
+                                {{ $t->name }}
+                                <button type="button" wire:click="removeTag({{ $t->id }})" class="rounded-full p-0.5 hover:bg-zinc-200 dark:hover:bg-zinc-700" title="{{ __('Remove tag') }}" data-test="entry-tag-remove">
+                                    <flux:icon.x-mark variant="micro" class="size-3" />
+                                </button>
+                            </span>
+                        @endforeach
+                        <div class="min-w-32 flex-1">
+                            <input type="text" wire:model="tag" wire:keydown.enter.prevent="addTag" list="entry-tag-suggestions" maxlength="{{ \App\Models\Tag::MAX_LENGTH }}"
+                                placeholder="{{ $this->tags->isEmpty() ? __('Add a tag, e.g. work or tax') : __('Add another…') }}"
+                                class="w-full rounded-md border-0 bg-transparent px-1 py-0.5 text-sm placeholder:text-zinc-400 focus:ring-1 focus:ring-zinc-300 dark:focus:ring-zinc-600"
+                                data-test="entry-tag-input">
+                            <datalist id="entry-tag-suggestions">
+                                @foreach (array_diff($this->tagSuggestions, $this->tags->pluck('name')->all()) as $suggestion)
+                                    <option value="{{ $suggestion }}"></option>
+                                @endforeach
+                            </datalist>
+                        </div>
+                    </div>
+                    @error('tag') <flux:text class="text-xs text-red-600">{{ $message }}</flux:text> @enderror
+                </div>
+
+                <div class="space-y-3" data-test="entry-attachments">
+                    <div class="flex items-center justify-between">
+                        <flux:heading size="sm">{{ __('Photos & documents') }}</flux:heading>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+                            <flux:icon.paper-clip variant="micro" />
+                            {{ __('Attach') }}
+                            <input type="file" multiple class="sr-only" wire:model="uploads"
+                                accept="image/*,.heic,.heif,application/pdf" data-test="entry-attach">
+                        </label>
+                    </div>
+
+                    <div wire:loading wire:target="uploads" class="text-xs text-zinc-500">{{ __('Uploading…') }}</div>
+
+                    @if ($this->attachments->isNotEmpty())
+                        <div class="grid grid-cols-4 gap-2">
+                            @foreach ($this->attachments as $file)
+                                @php
+                                    $fileUrl = route('ledger.attachment', $file->id);
+                                    $shown = $file->isImage() && ! in_array($file->mime, ['image/heic', 'image/heif'], true);
+                                @endphp
+                                <div class="group relative" wire:key="attachment-{{ $file->id }}" data-test="entry-attachment">
+                                    <a href="{{ $fileUrl }}" target="_blank" rel="noopener"
+                                        class="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800"
+                                        title="{{ $file->name }} · {{ Format::bytes($file->size) }}">
+                                        @if ($shown)
+                                            <img src="{{ $fileUrl }}" alt="{{ $file->name }}" loading="lazy" class="size-full object-cover">
+                                        @else
+                                            <div class="flex flex-col items-center gap-1 px-1 text-center">
+                                                <flux:icon.document-text class="size-6 text-zinc-400" />
+                                                <span class="line-clamp-2 text-[10px] break-all text-zinc-500">{{ $file->name }}</span>
+                                            </div>
+                                        @endif
+                                    </a>
+                                    <button type="button" wire:click="removeAttachment({{ $file->id }})" wire:confirm="{{ __('Remove this file?') }}"
+                                        class="absolute top-1 right-1 hidden rounded-full bg-black/60 p-0.5 text-white group-hover:block" title="{{ __('Remove') }}" data-test="entry-attachment-remove">
+                                        <flux:icon.x-mark variant="micro" />
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <flux:text class="text-xs">{{ __('Add a receipt, invoice or warranty: photos or PDFs, up to 10 MB each.') }}</flux:text>
+                    @endif
+                    @error('uploads.*') <flux:text class="text-xs text-red-600">{{ $message }}</flux:text> @enderror
                 </div>
 
                 <div class="space-y-3" data-test="entry-comments">

@@ -117,6 +117,16 @@ class Format
     }
 
     /** `1 day`, `3 days` */
+    /** "840 KB", "2.4 MB": a file's size. */
+    public static function bytes(int $bytes): string
+    {
+        return match (true) {
+            $bytes >= 1048576 => round($bytes / 1048576, 1).' MB',
+            $bytes >= 1024 => round($bytes / 1024).' KB',
+            default => $bytes.' B',
+        };
+    }
+
     public static function plural(int $count, string $singular, ?string $plural = null): string
     {
         return $count.' '.($count === 1 ? $singular : ($plural ?? $singular.'s'));

@@ -23,6 +23,15 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'currency_symbol', 'period_start_day'])]
 class Organization extends Model
 {
+    protected static function booted(): void
+    {
+        // The database drops the attachment rows with the organization, but
+        // not the files on the attachments disk.
+        static::deleting(function (Organization $organization): void {
+            TransactionAttachment::purge(TransactionAttachment::query()->where('organization_id', $organization->id));
+        });
+    }
+
     public const OWNER = 'owner';
 
     public const MEMBER = 'member';
@@ -123,6 +132,22 @@ class Organization extends Model
     public function deletedImports(): HasMany
     {
         return $this->hasMany(DeletedImport::class);
+    }
+
+    /**
+     * @return HasMany<ImportBatch, $this>
+     */
+    public function importBatches(): HasMany
+    {
+        return $this->hasMany(ImportBatch::class);
+    }
+
+    /**
+     * @return HasMany<Tag, $this>
+     */
+    public function tags(): HasMany
+    {
+        return $this->hasMany(Tag::class);
     }
 
     /**

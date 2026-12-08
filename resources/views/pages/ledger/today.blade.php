@@ -278,6 +278,7 @@ new #[Title('Today')] class extends Component {
         </section>
     </div>
 
-    <livewire:ledger.entry-form />
+    {{-- Keyed so a refresh of the page never redraws the open dialog. --}}
+    <livewire:ledger.entry-form wire:key="entry-form" />
     <livewire:ledger.bill-detail />
 </div>
