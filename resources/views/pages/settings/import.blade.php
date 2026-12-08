@@ -38,10 +38,13 @@ new #[Title('Import')] class extends LedgerComponent {
     /** Whether the layout came from an earlier import of this bank's file. */
     public bool $savedLayout = false;
 
-    /** @var list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, status: string, reason: string}> */
+    /** @var list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, learnedId: ?string, status: string, reason: string}> */
     public array $rows = [];
 
     public bool $showImported = false;
+
+    /** Give rows the category already used for the same item. */
+    public bool $useHistory = true;
 
     public function mount(): void
     {
@@ -87,7 +90,7 @@ new #[Title('Import')] class extends LedgerComponent {
     {
         $layout = Layout::fromArray($this->layout);
         $this->layout = $layout->toArray();
-        $this->rows = (new Review($this->ledger, (string) $this->accountId, $this->deletedKeys()))->rows($this->csv(), $layout);
+        $this->rows = (new Review($this->ledger, (string) $this->accountId, $this->deletedKeys()))->rows($this->csv(), $layout, $this->useHistory);
         $this->showImported = false;
         $this->step = 'review';
     }
@@ -103,8 +106,34 @@ new #[Title('Import')] class extends LedgerComponent {
         if (preg_match('/^(\d+)\.kind$/', $key, $m)) {
             $row = &$this->rows[(int) $m[1]];
             $row['categoryId'] = in_array($row['kind'], ['expense', 'income'], true)
-                ? (new Review($this->ledger, (string) $this->accountId))->suggest($row['description'], $row['bankCategory'], $row['kind'])
+                ? (new Review($this->ledger, (string) $this->accountId))->suggest($row['description'], $row['bankCategory'], $row['kind'], $this->useHistory)
                 : $row['categoryId'];
+            $row['learnedId'] = in_array($row['kind'], ['expense', 'income'], true)
+                ? (new Review($this->ledger, (string) $this->accountId))->learned($row['description'], $row['kind'])
+                : null;
+        }
+    }
+
+    /**
+     * Ticking or unticking "use earlier categories" changes only the rows it
+     * decided, never a category the user picked.
+     */
+    public function updatedUseHistory(): void
+    {
+        $review = new Review($this->ledger, (string) $this->accountId);
+
+        foreach ($this->rows as &$row) {
+            if (! in_array($row['kind'], ['expense', 'income'], true) || ($row['learnedId'] ?? null) === null) {
+                continue;
+            }
+
+            $bank = $review->fromBank($row['bankCategory'], $row['kind']);
+
+            if ($this->useHistory && ($row['categoryId'] === null || $row['categoryId'] === $bank)) {
+                $row['categoryId'] = $row['learnedId'];
+            } elseif (! $this->useHistory && $row['categoryId'] === $row['learnedId']) {
+                $row['categoryId'] = $bank;
+            }
         }
     }
 
@@ -426,6 +455,17 @@ new #[Title('Import')] class extends LedgerComponent {
                         </flux:text>
                     </div>
 
+                    @php($fromHistory = count(array_filter($rows, fn ($r) => in_array($r['kind'], ['expense', 'income'], true) && ($r['learnedId'] ?? null) !== null && $r['categoryId'] === $r['learnedId'])))
+                    <flux:field variant="inline" data-test="import-use-history">
+                        <flux:checkbox wire:model.live="useHistory" />
+                        <flux:label>
+                            {{ __('Give each entry the category you already use for the same item') }}
+                            @if ($useHistory && $fromHistory > 0)
+                                <span class="text-zinc-500">· {{ __(':n set this way', ['n' => $fromHistory]) }}</span>
+                            @endif
+                        </flux:label>
+                    </flux:field>
+
                     <flux:error name="rows" />
 
                     <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-700">
@@ -472,6 +512,9 @@ new #[Title('Import')] class extends LedgerComponent {
                                                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                                                     @endforeach
                                                 </select>
+                                                @if ($useHistory && ($row['learnedId'] ?? null) !== null && $row['categoryId'] === $row['learnedId'])
+                                                    <div class="mt-0.5 text-xs text-zinc-400" data-test="row-learned">{{ __('as before') }}</div>
+                                                @endif
                                             @endif
                                         </td>
                                     </tr>

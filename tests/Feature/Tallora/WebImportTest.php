@@ -138,6 +138,50 @@ class WebImportTest extends TestCase
         $this->assertSame('cat-groceries', $rows['CORNER SHOP']['categoryId']);
     }
 
+    public function test_rows_take_the_category_already_used_for_the_same_item_unless_unticked(): void
+    {
+        $chase = $this->user->accounts()->where('client_id', 'acc-chase')->value('id');
+        // Filed by hand before: the exact note, and only a matching merchant.
+        foreach ([['txn-a', 'Blue Bottle Coffee', 'cat-eating-out'], ['txn-b', 'WHOLEFDS MKT 10234', 'cat-home']] as [$id, $note, $cat]) {
+            $this->user->transactions()->create(['client_id' => $id, 'date' => '2026-08-02', 'account_id' => $chase,
+                'amount_cents' => -1000, 'kind' => 'expense', 'note' => $note,
+                'category_id' => $this->user->categories()->where('client_id', $cat)->value('id')]);
+        }
+
+        $page = Livewire::test('pages::settings.import')
+            ->assertSet('useHistory', true)
+            ->set('file', $this->chase(
+                "09/16/2026,09/16/2026,blue bottle  COFFEE,Food & Drink,Sale,-6.25,\n".
+                "09/16/2026,09/16/2026,WHOLEFDS MKT 10555,Shopping,Sale,-42.00,\n".
+                "09/16/2026,09/16/2026,NEW PLACE,Food & Drink,Sale,-9.00,\n"
+            ))
+            ->call('review')
+            ->assertSeeHtml('data-test="import-use-history"');
+
+        $rows = fn () => collect($page->get('rows'))->keyBy('description');
+        $this->assertSame('cat-eating-out', $rows()['blue bottle COFFEE']['categoryId'], 'same note, ignoring case and spacing');
+        $this->assertSame('cat-home', $rows()['WHOLEFDS MKT 10555']['categoryId'], 'same merchant, not the bank\'s Shopping');
+        $this->assertNull($rows()['NEW PLACE']['learnedId']);
+        $page->assertSee('2 set this way');
+
+        // The user picks a category for one row, then unticks: only the other goes back to the bank's.
+        $index = collect($page->get('rows'))->search(fn ($r) => $r['description'] === 'blue bottle COFFEE');
+        $page->set("rows.{$index}.categoryId", 'cat-groceries')->set('useHistory', false);
+        $this->assertSame('cat-groceries', $rows()['blue bottle COFFEE']['categoryId'], 'a category the user chose is kept');
+        $this->assertNotSame('cat-home', $rows()['WHOLEFDS MKT 10555']['categoryId']);
+
+        $page->set('useHistory', true);
+        $this->assertSame('cat-home', $rows()['WHOLEFDS MKT 10555']['categoryId']);
+        $this->assertSame('cat-groceries', $rows()['blue bottle COFFEE']['categoryId']);
+
+        // Unticked before reviewing: nothing comes from earlier entries.
+        $fresh = Livewire::test('pages::settings.import')
+            ->set('useHistory', false)
+            ->set('file', $this->chase("09/16/2026,09/16/2026,WHOLEFDS MKT 10555,Shopping,Sale,-42.00,\n"))
+            ->call('review');
+        $this->assertNotSame('cat-home', $fresh->get('rows')[0]['categoryId']);
+    }
+
     public function test_a_row_close_to_an_entry_made_by_hand_is_flagged_but_still_imported(): void
     {
         // Entered as $20 before the tip; the bank posts $24.

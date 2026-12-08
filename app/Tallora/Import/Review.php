@@ -50,6 +50,9 @@ final class Review
     /** @var array<string, string> Merchant key => the category last used for it. */
     private array $memory = [];
 
+    /** @var array<string, string> The whole note, tidied => the category last used for it. */
+    private array $exact = [];
+
     /**
      * @param  list<string>  $deletedKeys  Import keys of entries the user deleted.
      */
@@ -61,16 +64,28 @@ final class Review
         foreach ($ledger->txns() as $t) {
             $key = self::merchantKey($t->note);
 
-            if ($key !== '' && $t->categoryId !== null && $t->kind !== TransactionKind::Transfer) {
+            if ($t->categoryId === null || $t->kind === TransactionKind::Transfer) {
+                continue;
+            }
+
+            // Newest first, so the category used most recently wins.
+            if ($key !== '') {
                 $this->memory[$t->kind->value.':'.$key] ??= $t->categoryId;
+            }
+
+            $note = self::tidy($t->note);
+
+            if ($note !== '') {
+                $this->exact[$t->kind->value.':'.$note] ??= $t->categoryId;
             }
         }
     }
 
     /**
-     * @return list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, status: string, reason: string}>
+     * @param  bool  $useHistory  give a row the category already used for the same item
+     * @return list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, learnedId: ?string, status: string, reason: string}>
      */
-    public function rows(CsvFile $file, Layout $layout): array
+    public function rows(CsvFile $file, Layout $layout, bool $useHistory = true): array
     {
         $existing = [];
 
@@ -92,7 +107,7 @@ final class Review
             $read = $layout->read($row);
 
             if (is_string($read)) {
-                $out[] = ['line' => $line, 'key' => '', 'date' => '', 'description' => implode(', ', array_filter($row)), 'cents' => 0, 'bankCategory' => null, 'kind' => 'skip', 'categoryId' => null, 'status' => 'error', 'reason' => $read];
+                $out[] = ['line' => $line, 'key' => '', 'date' => '', 'description' => implode(', ', array_filter($row)), 'cents' => 0, 'bankCategory' => null, 'kind' => 'skip', 'categoryId' => null, 'learnedId' => null, 'status' => 'error', 'reason' => $read];
 
                 continue;
             }
@@ -129,6 +144,9 @@ final class Review
                 ]);
             }
 
+            $direction = $read['cents'] < 0 ? 'expense' : 'income';
+            $learned = $this->learned($read['description'], $direction);
+
             $out[] = [
                 'line' => $line,
                 'key' => $key,
@@ -137,7 +155,8 @@ final class Review
                 'cents' => $read['cents'],
                 'bankCategory' => $read['bankCategory'],
                 'kind' => $kind,
-                'categoryId' => $this->suggest($read['description'], $read['bankCategory'], $read['cents'] < 0 ? 'expense' : 'income'),
+                'categoryId' => $useHistory && $learned !== null ? $learned : $this->fromBank($read['bankCategory'], $direction),
+                'learnedId' => $learned,
                 'status' => $status,
                 'reason' => $reason,
             ];
@@ -147,17 +166,35 @@ final class Review
     }
 
     /**
-     * A category for the row: the one last used for this merchant, else one
-     * named like the bank's category, else none.
+     * A category for the row: the one already used for the same item, else
+     * one named like the bank's category, else none.
      */
-    public function suggest(string $description, ?string $bankCategory, string $kind): ?string
+    public function suggest(string $description, ?string $bankCategory, string $kind, bool $useHistory = true): ?string
     {
-        $remembered = $this->memory[$kind.':'.self::merchantKey($description)] ?? null;
+        return ($useHistory ? $this->learned($description, $kind) : null) ?? $this->fromBank($bankCategory, $kind);
+    }
 
-        if ($remembered !== null && $this->ledger->category($remembered) !== null) {
-            return $remembered;
+    /**
+     * The category already given to the same item: an entry with the same
+     * note first (ignoring capitals and spacing), else the same merchant
+     * ("STARBUCKS STORE 123" and "Starbucks Store 99").
+     */
+    public function learned(string $description, string $kind): ?string
+    {
+        foreach ([$this->exact[$kind.':'.self::tidy($description)] ?? null, $this->memory[$kind.':'.self::merchantKey($description)] ?? null] as $id) {
+            if ($id !== null && $this->ledger->category($id) !== null) {
+                return $id;
+            }
         }
 
+        return null;
+    }
+
+    /**
+     * A category named like the bank's own, if the user has one.
+     */
+    public function fromBank(?string $bankCategory, string $kind): ?string
+    {
         if ($bankCategory === null) {
             return null;
         }
@@ -181,6 +218,11 @@ final class Review
      * store numbers or reference codes. "STARBUCKS STORE 12345 SEATTLE" and
      * "Starbucks Store 99 Portland" are the same merchant.
      */
+    public static function tidy(string $note): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', mb_strtolower($note)));
+    }
+
     public static function merchantKey(string $description): string
     {
         $words = preg_split('/\s+/', trim(preg_replace('/[^a-z0-9 ]+/', ' ', mb_strtolower($description)) ?? '')) ?: [];
