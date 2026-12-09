@@ -43,13 +43,12 @@ class PostComment
         $emailed = [];
 
         foreach ($mentioned as $person) {
-            if ($person->mention_emails === false) {
-                continue;
-            }
-
             try {
                 $person->notify(new MentionedInComment($comment));
-                $emailed[] = $person->name;
+
+                if ($person->mention_emails !== false) {
+                    $emailed[] = $person->name;
+                }
             } catch (Throwable $e) {
                 report($e);
             }

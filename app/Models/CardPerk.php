@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One perk of a credit card: a reward rate on a category, a statement
@@ -45,5 +46,13 @@ class CardPerk extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * @return HasMany<CardPerkComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(CardPerkComment::class);
     }
 }

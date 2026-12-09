@@ -44,6 +44,19 @@
                     <flux:sidebar.item icon="chart-bar" :href="route('insights')" :current="request()->routeIs('insights')" wire:navigate data-test="nav-insights">
                         {{ __('Insights') }}
                     </flux:sidebar.item>
+                    @if (auth()->user()->organization()->cardPerks()->exists())
+                        <flux:sidebar.item icon="gift" :href="route('perks')" :current="request()->routeIs('perks')" wire:navigate data-test="nav-perks">
+                            {{ __('Perks') }}
+                        </flux:sidebar.item>
+                    @endif
+                    <flux:sidebar.item icon="bell" :href="route('notifications')" :current="request()->routeIs('notifications')" wire:navigate data-test="nav-notifications">
+                        <span class="flex items-center gap-2">
+                            {{ __('Notifications') }}
+                            @if (auth()->user()->unreadNotifications()->exists())
+                                <span class="size-2 rounded-full bg-red-500" title="{{ __('New notifications') }}" data-test="nav-notifications-dot"></span>
+                            @endif
+                        </span>
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

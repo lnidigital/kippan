@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\TransactionComment;
+use App\Models\User;
 use App\Tallora\Format;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -20,7 +21,31 @@ class MentionedInComment extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        // Always on the Notifications page; by email unless the person turned those off.
+        return $notifiable instanceof User && $notifiable->mention_emails === false ? ['database'] : ['database', 'mail'];
+    }
+
+    /**
+     * What the Notifications page shows.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(object $notifiable): array
+    {
+        $transaction = $this->comment->transaction;
+        $organization = $transaction->organization;
+        $what = $transaction->note !== null && $transaction->note !== ''
+            ? $transaction->note
+            : ($transaction->category->name ?? __('an entry'));
+
+        return [
+            'kind' => 'entry-mention',
+            'author' => $this->comment->user->name ?? __('Someone'),
+            'title' => $what.' · '.Format::money(abs($transaction->amount_cents), $organization->currency_symbol).' · '.$transaction->date->format('j M'),
+            'body' => Str::limit($this->comment->body, 300),
+            'organization' => $organization->name,
+            'url' => route('entries.show', [$organization->id, $transaction->client_id]),
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

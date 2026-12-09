@@ -16,6 +16,31 @@ class MentionsTest extends TestCase
     use RefreshDatabase;
 
     /** @return array{User, User, User} Owner Seong, members Jane Kim and Jane Park, sharing one ledger. */
+    public function test_mentions_land_on_the_notifications_page_with_a_red_dot_until_seen(): void
+    {
+        [$seong, $kim] = $this->household();
+        $this->actingAs($seong);
+        Livewire::test('ledger.entry-form')->call('open', 'txn-1')->set('comment', '@Jane Kim is this ours?')->call('addComment');
+
+        $this->actingAs($kim);
+        $this->get(route('today'))->assertSee('data-test="nav-notifications-dot"', false);
+
+        Livewire::test('pages::ledger.notifications')
+            ->assertSee('Seong Bae')
+            ->assertSee('mentioned you on an entry')
+            ->assertSee('is this ours?')
+            ->assertSee('Costco')
+            ->assertSeeHtml('data-test="notification-new"')
+            ->assertSeeHtml('href="'.route('entries.show', [$seong->organization()->id, 'txn-1']).'"');
+
+        // Seen: the dot goes, the notification stays.
+        $this->get(route('today'))->assertDontSee('data-test="nav-notifications-dot"', false);
+        $this->assertSame(1, $kim->notifications()->count());
+
+        Livewire::test('pages::ledger.notifications')->call('clearAll')->assertSee('Nothing yet');
+        $this->assertSame(0, $kim->notifications()->count());
+    }
+
     private function household(): array
     {
         $seong = User::factory()->create(['name' => 'Seong Bae']);
@@ -97,7 +122,8 @@ class MentionsTest extends TestCase
         $this->assertNull($seong->transactions()->sole()->needs_look_at);
 
         Livewire::test('ledger.entry-form')->call('open', 'txn-1')->set('comment', '@Jane Kim?')->call('addComment');
-        Notification::assertNothingSent();
+        // On her Notifications page, but not by email.
+        Notification::assertSentTo($kim, MentionedInComment::class, fn ($n, array $channels) => $channels === ['database']);
         // Still a question on Today, even without the email.
         $this->assertNotNull($seong->transactions()->sole()->needs_look_at);
     }

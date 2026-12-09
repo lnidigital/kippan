@@ -18,6 +18,8 @@ final readonly class CreditState
         public int $usedCents,
         public int $daysLeft,
         public bool $tracked,
+        /** @var list<string> Entries that used the credit this period, oldest first. */
+        public array $matched = [],
     ) {}
 
     public function amountCents(): int

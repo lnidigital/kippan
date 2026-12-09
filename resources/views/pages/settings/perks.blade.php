@@ -8,6 +8,7 @@ use App\Tallora\Perks\BenefitsPage;
 use App\Tallora\Perks\BenefitsReader;
 use App\Tallora\Perks\CreditTracker;
 use App\Tallora\Perks\PerksReadFailed;
+use App\Tallora\Perks\PerkText;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -21,6 +22,9 @@ use Livewire\Attributes\Title;
  * or a link) and checked by the user before anything is saved.
  */
 new #[Title('Card perks')] class extends LedgerComponent {
+    /** Sees hidden categories: a credit is used by any spending on the card, hidden or not. */
+    protected bool $withHidden = true;
+
     // The perk form
     public ?int $perkId = null;
     public string $account = '';
@@ -274,14 +278,7 @@ new #[Title('Card perks')] class extends LedgerComponent {
 
     public function describe(CardPerk $perk): string
     {
-        $symbol = $this->symbol();
-
-        return match ($perk->kind) {
-            'reward' => self::percent((int) $perk->rate_bp).' · '.($perk->category_client_id !== null ? $this->ledger->categoryName($perk->category_client_id) : __('everything else')),
-            'credit' => Format::money((int) $perk->amount_cents, $symbol).' '.self::per((string) $perk->cadence).($perk->merchant ? ' · '.__('at :m', ['m' => $perk->merchant]) : ($perk->category_client_id ? ' · '.$this->ledger->categoryName($perk->category_client_id) : '')),
-            'fee' => Format::money((int) $perk->amount_cents, $symbol).' '.__('a year').($perk->month ? ' · '.__('charged in :m', ['m' => date('F', mktime(0, 0, 0, $perk->month, 1))]) : ''),
-            default => '',
-        };
+        return PerkText::describe($perk, $this->ledger, $this->symbol());
     }
 
     /** @param  array<string, mixed>  $d */
@@ -290,25 +287,10 @@ new #[Title('Card perks')] class extends LedgerComponent {
         $symbol = $this->symbol();
 
         return match ($d['kind']) {
-            'reward' => self::percent((int) $d['rate_bp']).' · '.($d['category'] ?? ($d['everything_else'] ? __('everything else') : __('no matching category: pick one after saving'))),
-            'credit' => Format::money((int) $d['amount_cents'], $symbol).' '.self::per((string) $d['cadence']).($d['merchant'] ? ' · '.__('at :m', ['m' => $d['merchant']]) : ($d['category'] ? ' · '.$d['category'] : '')),
+            'reward' => PerkText::percent((int) $d['rate_bp']).' · '.($d['category'] ?? ($d['everything_else'] ? __('everything else') : __('no matching category: pick one after saving'))),
+            'credit' => Format::money((int) $d['amount_cents'], $symbol).' '.PerkText::per((string) $d['cadence']).($d['merchant'] ? ' · '.__('at :m', ['m' => $d['merchant']]) : ($d['category'] ? ' · '.$d['category'] : '')),
             'fee' => Format::money((int) $d['amount_cents'], $symbol).' '.__('a year'),
             default => '',
-        };
-    }
-
-    public static function percent(int $bp): string
-    {
-        return rtrim(rtrim(number_format($bp / 100, 2, '.', ''), '0'), '.').'%';
-    }
-
-    public static function per(string $cadence): string
-    {
-        return match ($cadence) {
-            'quarterly' => __('a quarter'),
-            'semiannual' => __('every six months'),
-            'yearly' => __('a year'),
-            default => __('a month'),
         };
     }
 }; ?>

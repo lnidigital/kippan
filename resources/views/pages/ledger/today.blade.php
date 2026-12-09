@@ -49,10 +49,19 @@ new #[Title('Today')] class extends Component {
     {
         $perks = Auth::user()->organization()->cardPerks()->where('kind', 'credit')->get();
 
-        return array_values(array_filter(
-            CreditTracker::states($this->ledger, $perks),
+        if ($perks->isEmpty()) {
+            return [];
+        }
+
+        // A credit is used by any spending on the card, hidden categories too.
+        $ending = array_values(array_filter(
+            CreditTracker::states(Today::ledger(Auth::user(), withHidden: true), $perks),
             fn ($c) => $c->endingSoon(),
         ));
+        // Soonest first, so the three shown are the most urgent.
+        usort($ending, fn ($a, $b) => $a->daysLeft <=> $b->daysLeft);
+
+        return $ending;
     }
 
     #[Computed]
@@ -166,14 +175,17 @@ new #[Title('Today')] class extends Component {
 
     {{-- Card credits that will go unused unless spent before they reset. --}}
     @if ($this->creditsEnding !== [])
+        @php
+            $moreCredits = count($this->creditsEnding) - 3;
+        @endphp
         <section data-test="credits-ending">
             <div class="mb-2 flex items-baseline justify-between">
                 <flux:heading>{{ __('Card credits ending soon') }}</flux:heading>
-                <flux:link :href="route('ledger.perks')" wire:navigate class="text-xs">{{ __('Card perks') }}</flux:link>
+                <flux:link :href="route('perks')" wire:navigate class="text-xs" data-test="credits-ending-all">{{ $moreCredits > 0 ? __('Card perks · :n more', ['n' => $moreCredits]) : __('Card perks') }}</flux:link>
             </div>
             <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
-                @foreach ($this->creditsEnding as $c)
-                    <a href="{{ route('ledger.perks') }}" wire:navigate class="flex items-center justify-between gap-3 py-3" wire:key="ending-{{ $c->perk->id }}">
+                @foreach (array_slice($this->creditsEnding, 0, 3) as $c)
+                    <a href="{{ route('perks') }}" wire:navigate class="flex items-center justify-between gap-3 py-3" wire:key="ending-{{ $c->perk->id }}">
                         <div class="min-w-0">
                             <div class="truncate font-medium">{{ $c->perk->name }}</div>
                             <flux:text size="sm">{{ $c->cardName }} · {{ $c->daysLeft === 0 ? __('ends today') : __('ends in :n days', ['n' => $c->daysLeft]) }}</flux:text>
@@ -244,13 +256,14 @@ new #[Title('Today')] class extends Component {
 
     <div class="grid gap-6 lg:grid-cols-5">
         <div class="flex flex-col gap-6 lg:col-span-3">
+            @if ($logged !== [])
             <section data-test="logged-today">
                 <div class="mb-2 flex items-baseline justify-between">
                     <flux:heading>{{ __('Logged today') }}</flux:heading>
                     <flux:text class="text-xs">{{ Format::plural(count($logged), 'entry', 'entries') }}</flux:text>
                 </div>
                 <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
-                    @forelse ($logged as $txn)
+                    @foreach ($logged as $txn)
                         <button type="button" class="block w-full text-left" x-on:click="$dispatch('open-entry', { id: @js($txn->id) })" wire:key="today-{{ $txn->id }}">
                             <x-ledger.row
                                 :title="$txn->note !== '' ? $txn->note : $ledger->categoryName($txn->categoryId)"
@@ -262,11 +275,10 @@ new #[Title('Today')] class extends Component {
                                 :icon="$txn->transferId ? 'arrows-right-left' : null"
                             />
                         </button>
-                    @empty
-                        <flux:text class="py-4">{{ __('Nothing logged today. Press Add entry to put something in.') }}</flux:text>
-                    @endforelse
+                    @endforeach
                 </flux:card>
             </section>
+            @endif
 
             <section data-test="coming-up">
                 <div class="flex items-baseline justify-between">

@@ -40,6 +40,7 @@ final class CreditTracker
             $merchant = mb_strtolower(trim((string) $perk->merchant));
             $tracked = $merchant !== '' || $perk->category_client_id !== null;
             $used = 0;
+            $matched = [];
 
             if ($tracked) {
                 foreach ($ledger->txns() as $t) {
@@ -54,6 +55,7 @@ final class CreditTracker
 
                     if ($matches) {
                         $used += -$t->amountCents;
+                        $matched[] = $t->id;
                     }
                 }
             }
@@ -66,6 +68,7 @@ final class CreditTracker
                 usedCents: $used,
                 daysLeft: (int) $today->diff($end)->days,
                 tracked: $tracked,
+                matched: $matched,
             );
         }
 

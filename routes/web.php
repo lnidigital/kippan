@@ -5,6 +5,7 @@ use App\Http\Controllers\Tallora\EntryLinkController;
 use App\Http\Controllers\Tallora\ExportController;
 use App\Http\Controllers\Tallora\ImportFileController;
 use App\Http\Controllers\Tallora\InvitationController;
+use App\Http\Controllers\Tallora\PerkLinkController;
 use App\Http\Controllers\Tallora\SwitchOrganizationController;
 use App\Http\Controllers\Tallora\TimezoneController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('activity', 'pages::ledger.activity')->name('activity');
     Route::livewire('budgets', 'pages::ledger.budgets')->name('budgets');
     Route::livewire('insights', 'pages::ledger.insights')->name('insights');
+    Route::livewire('perks', 'pages::ledger.perks')->name('perks');
+    Route::livewire('notifications', 'pages::ledger.notifications')->name('notifications');
 
     // Setup, under Me beside the profile and sign-in settings.
     Route::livewire('settings/accounts', 'pages::settings.accounts')->name('ledger.accounts');
@@ -30,6 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
     Route::livewire('settings/organizations', 'pages::settings.organizations')->name('ledger.organizations');
     Route::get('entries/{organization}/{entry}', EntryLinkController::class)->whereNumber('organization')->name('entries.show');
+    Route::get('perks/{organization}/{perk}', PerkLinkController::class)->whereNumber(['organization', 'perk'])->name('perks.show');
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->whereNumber('organization')->name('organizations.switch');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');

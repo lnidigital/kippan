@@ -4,6 +4,7 @@ namespace Tests\Feature\Tallora;
 
 use App\Models\CardPerk;
 use App\Models\User;
+use App\Notifications\MentionedOnPerk;
 use App\Tallora\Perks\BenefitsPage;
 use App\Tallora\Perks\BenefitsReader;
 use App\Tallora\Perks\CreditTracker;
@@ -11,6 +12,7 @@ use App\Tallora\Perks\PerksReadFailed;
 use App\Tallora\Today;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -114,6 +116,59 @@ class CardPerksTest extends TestCase
             ->assertSeeHtml('data-test="credits-ending"')
             ->assertSee('Uber Cash')
             ->assertSee('ends in 5 days');
+    }
+
+    public function test_the_perks_page_lists_everything_and_today_shows_three(): void
+    {
+        $this->get(route('perks'))->assertOk()->assertSee('No card perks yet');
+        $this->get(route('today'))->assertDontSee('data-test="nav-perks"', false);
+
+        foreach (['Uber Cash', 'Dining credit', 'Saks', 'Streaming', 'Wireless'] as $i => $name) {
+            $this->perk(['kind' => 'credit', 'name' => $name, 'amount_cents' => 1000 + $i, 'cadence' => 'monthly', 'merchant' => 'Shop'.$i]);
+        }
+        $this->perk(['kind' => 'reward', 'name' => '5X flights', 'rate_bp' => 500, 'category_client_id' => 'cat-travel']);
+        $this->perk(['kind' => 'fee', 'name' => 'Annual fee', 'amount_cents' => 69500, 'month' => 3]);
+
+        Livewire::test('pages::ledger.perks')
+            ->assertSee(['Uber Cash', 'Wireless', '5% · Travel', '$695.00 a year', 'Amex Platinum'])
+            ->assertSeeHtml('href="'.route('ledger.perks').'"');
+        $this->assertSame(5, substr_count(Livewire::test('pages::ledger.perks')->html(), 'data-test="perks-credit"'));
+
+        // Five credits end this month: Today shows three and links to the Perks page.
+        $today = Livewire::test('pages::ledger.today')
+            ->assertSee('Card perks · 2 more')
+            ->assertSeeHtml('href="'.route('perks').'"');
+        $this->assertSame(3, substr_count($today->html(), 'wire:key="ending-'));
+        $this->get(route('today'))->assertSee('data-test="nav-perks"', false);
+        // Nothing was entered on this test day, so Logged today stays out of the way.
+        $today->assertDontSeeHtml('data-test="logged-today"');
+    }
+
+    public function test_a_perk_opens_with_its_use_and_comments(): void
+    {
+        $uber = $this->perk(['kind' => 'credit', 'name' => 'Uber Cash', 'amount_cents' => 1500, 'cadence' => 'monthly', 'merchant' => 'uber']);
+        $jane = User::factory()->create(['name' => 'Jane Doe']);
+        $this->user->organization()->users()->attach($jane, ['role' => 'member']);
+        Notification::fake();
+
+        $page = Livewire::test('pages::ledger.perks')
+            ->call('show', $uber->id)
+            ->assertSet('perkId', $uber->id)
+            ->assertSee('$3.00 left')
+            ->assertSee('UBER *TRIP')
+            ->assertDontSee('Uber Eats')          // last month's
+            ->set('comment', '@Jane Doe I used this one already')
+            ->call('addComment')
+            ->assertHasNoErrors()
+            ->assertSee('I used this one already');
+
+        Notification::assertSentTo($jane, MentionedOnPerk::class);
+        $this->assertSame(1, $uber->comments()->count());
+
+        // Someone else's perk id can't be opened, and the address opens a perk.
+        $other = CardPerk::create(['organization_id' => User::factory()->create()->organization()->id, 'account_client_id' => 'x', 'kind' => 'fee', 'name' => 'Secret', 'amount_cents' => 1]);
+        Livewire::test('pages::ledger.perks')->call('show', $other->id)->assertDontSee('Secret');
+        Livewire::withQueryParams(['perk' => $uber->id])->test('pages::ledger.perks')->assertSet('perkId', $uber->id)->assertSee('I used this one already');
     }
 
     public function test_read_benefits_shows_drafts_and_saves_only_the_ticked_ones(): void
