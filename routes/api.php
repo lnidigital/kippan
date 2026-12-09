@@ -29,6 +29,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('user', [AuthController::class, 'user'])->name('user');
         Route::delete('user', [AuthController::class, 'destroy'])->middleware('throttle:6,1')->name('user.destroy');
         Route::post('device-tokens', [DeviceTokenController::class, 'store'])->name('device-tokens.store');
+        Route::post('device-tokens/test', [DeviceTokenController::class, 'test'])->middleware('throttle:6,1')->name('device-tokens.test');
         Route::delete('device-tokens/{token}', [DeviceTokenController::class, 'destroy'])->where('token', '.*')->name('device-tokens.destroy');
         Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');

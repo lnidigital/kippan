@@ -46,4 +46,16 @@ class DeviceTokenApiTest extends TestCase
 
         $this->assertDatabaseCount('device_tokens', 0);
     }
+
+    public function test_the_test_push_says_why_it_cannot_be_sent(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        config(['firebase.projects.app.credentials' => null]);
+        $this->postJson('/api/v1/device-tokens/test')->assertUnprocessable()->assertJsonFragment(['message' => 'Push is not set up on the server yet: FIREBASE_CREDENTIALS is empty.']);
+
+        config(['firebase.projects.app.credentials' => '{"type":"service_account"}']);
+        $this->postJson('/api/v1/device-tokens/test')->assertUnprocessable()->assertJsonPath('message', fn (string $m) => str_starts_with($m, 'No phone is registered'));
+    }
 }
