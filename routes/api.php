@@ -26,6 +26,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', UseApiOrganization::class])->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('user', [AuthController::class, 'user'])->name('user');
+        Route::delete('user', [AuthController::class, 'destroy'])->middleware('throttle:6,1')->name('user.destroy');
         Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
         Route::prefix('organizations/{organization}')->whereNumber('organization')->name('organizations.')->group(function () {

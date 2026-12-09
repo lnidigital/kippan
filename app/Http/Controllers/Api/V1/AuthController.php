@@ -47,6 +47,28 @@ class AuthController extends Controller
     /**
      * Revoke the token used for the current request.
      */
+    /**
+     * Delete the signed-in person's account, after they confirm their
+     * password: their own organizations and everything in them go with it,
+     * and a shared one passes to the member who joined first (see User).
+     */
+    public function destroy(Request $request): Response
+    {
+        $request->validate(['password' => ['required', 'string']]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! Hash::check((string) $request->input('password'), $user->password)) {
+            throw ValidationException::withMessages(['password' => __('The password is incorrect.')]);
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->noContent();
+    }
+
     public function logout(Request $request): Response
     {
         /** @var User $user */
