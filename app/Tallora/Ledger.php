@@ -37,9 +37,15 @@ final class Ledger
         $this->engine = new CashflowEngine;
     }
 
-    public static function forUser(User $user, DateTimeImmutable $today): self
+    /**
+     * @param  bool  $withHidden  include entries in hidden categories: for
+     *                            imports, opening such an entry, and asking for one by category
+     */
+    public static function forUser(User $user, DateTimeImmutable $today, bool $withHidden = false): self
     {
-        return new self(LedgerData::forUser($user), $user->organization()->period_start_day, Day::only($today));
+        $data = LedgerData::forUser($user);
+
+        return new self($withHidden ? $data : $data->withoutHidden(), $user->organization()->period_start_day, Day::only($today));
     }
 
     // ── Reference data ──────────────────────────────────────────────────────

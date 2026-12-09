@@ -22,6 +22,9 @@ use App\Models\ImportBatch;
  * 3. Review every row, with a suggested category, before anything is written.
  */
 new #[Title('Import')] class extends LedgerComponent {
+    /** Sees hidden categories: duplicates and earlier categories are checked against every entry, hidden ones too. */
+    protected bool $withHidden = true;
+
     use WithFileUploads;
 
     /** upload, layout or review. */

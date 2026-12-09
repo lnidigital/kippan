@@ -57,6 +57,36 @@ final readonly class LedgerData
     /**
      * Everything the user has stored, in the order the backup export uses.
      */
+    /**
+     * The ledger without hidden categories: their entries, budgets and
+     * recurring rules are left out, so no screen or total counts them.
+     * The categories stay, flagged, so they can still be picked.
+     */
+    public function withoutHidden(): self
+    {
+        $hidden = [];
+
+        foreach ($this->categories as $c) {
+            if ($c->hidden) {
+                $hidden[$c->id] = true;
+            }
+        }
+
+        if ($hidden === []) {
+            return $this;
+        }
+
+        $kept = fn (?string $categoryId) => $categoryId === null || ! isset($hidden[$categoryId]);
+
+        return new self(
+            accounts: $this->accounts,
+            categories: $this->categories,
+            envelopes: array_values(array_filter($this->envelopes, fn (Envelope $e) => $kept($e->categoryId))),
+            bills: array_values(array_filter($this->bills, fn (BillRule $b) => $kept($b->categoryId))),
+            txns: array_values(array_filter($this->txns, fn (Txn $t) => $kept($t->categoryId))),
+        );
+    }
+
     public static function forUser(User $user): self
     {
         $accountIds = $user->accounts()->pluck('client_id', 'id')->all();
@@ -75,6 +105,7 @@ final readonly class LedgerData
                 name: $c->name,
                 hueIndex: $c->hue_index,
                 isIncome: $c->is_income,
+                hidden: $c->hidden,
             ))->all()),
             envelopes: array_values($user->envelopes()->orderBy('id')->get()->map(fn (EnvelopeModel $e) => new Envelope(
                 id: $e->client_id,

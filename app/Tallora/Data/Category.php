@@ -9,6 +9,7 @@ final readonly class Category
         public string $name,
         public int $hueIndex,
         public bool $isIncome = false,
+        public bool $hidden = false,
     ) {}
 
     /**
@@ -21,6 +22,7 @@ final readonly class Category
             name: (string) ($json['name'] ?? ''),
             hueIndex: (int) ($json['hueIndex'] ?? 0),
             isIncome: (bool) ($json['isIncome'] ?? false),
+            hidden: (bool) ($json['hidden'] ?? false),
         );
     }
 }

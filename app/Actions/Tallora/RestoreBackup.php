@@ -62,6 +62,7 @@ class RestoreBackup
             'stores.categories.items.*.name' => ['present', 'nullable', 'string', 'max:255'],
             'stores.categories.items.*.hueIndex' => ['required', 'integer', 'between:0,255'],
             'stores.categories.items.*.isIncome' => ['sometimes', 'boolean'],
+            'stores.categories.items.*.hidden' => ['sometimes', 'boolean'],
 
             'stores.envelopes.items.*.id' => $id,
             'stores.envelopes.items.*.categoryId' => ['required', 'string', 'distinct'],
@@ -147,6 +148,7 @@ class RestoreBackup
                 'name' => $item['name'] ?? '',
                 'hue_index' => $item['hueIndex'],
                 'is_income' => $item['isIncome'] ?? false,
+                'hidden' => $item['hidden'] ?? false,
             ]), $stores['categories']['items']));
 
             /** @var array<string, int> $accounts */

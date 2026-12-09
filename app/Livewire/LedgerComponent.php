@@ -18,10 +18,17 @@ use Livewire\Component;
  */
 abstract class LedgerComponent extends Component
 {
+    /**
+     * Whether this page sees hidden categories. Today, Activity, Budgets and
+     * Insights do not; setup pages that manage everything (import, recurring
+     * rules, card credits) do.
+     */
+    protected bool $withHidden = false;
+
     #[Computed]
     public function ledger(): Ledger
     {
-        return Today::ledger($this->user());
+        return Today::ledger($this->user(), $this->withHidden);
     }
 
     /**

@@ -20,8 +20,8 @@ class Today
         return Day::only(now()->setTimezone(new DateTimeZone($zone)));
     }
 
-    public static function ledger(User $user): Ledger
+    public static function ledger(User $user, bool $withHidden = false): Ledger
     {
-        return Ledger::forUser($user, self::for($user));
+        return Ledger::forUser($user, self::for($user), $withHidden);
     }
 }

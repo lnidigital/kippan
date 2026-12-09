@@ -29,7 +29,7 @@ class ExportController extends Controller
     public function csv(Request $request): Response
     {
         $user = $this->user($request);
-        $csv = Today::ledger($user)->csv();
+        $csv = Today::ledger($user, withHidden: true)->csv();
 
         return response()->streamDownload(fn () => print ($csv), 'kippan-'.$this->date($user).'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',

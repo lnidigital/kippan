@@ -19,6 +19,9 @@ use Livewire\Attributes\Title;
  * Mirrors the app's bills and bill-edit screens.
  */
 new #[Title('Recurring')] class extends LedgerComponent {
+    /** Sees hidden categories: rules for hidden categories are still managed here. */
+    protected bool $withHidden = true;
+
     private const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
     private const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

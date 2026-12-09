@@ -69,7 +69,9 @@ new #[Title('Activity')] class extends Component {
     #[Computed]
     public function ledger(): Ledger
     {
-        return Today::ledger(Auth::user());
+        // Hidden categories stay out unless the filter asks for one by name.
+        return Today::ledger(Auth::user(), withHidden: $this->categoryId !== '' && $this->categoryId !== 'none'
+            && Auth::user()->categories()->where('client_id', $this->categoryId)->where('hidden', true)->exists());
     }
 
     #[On('ledger-changed')]
@@ -88,6 +90,11 @@ new #[Title('Activity')] class extends Component {
             // A changed filter could hide ticked entries; acting on what can't be seen is a trap.
             $this->limit = self::PAGE;
             $this->clearSelection();
+        }
+
+        if ($property === 'categoryId') {
+            // Picking a hidden category brings its entries in; leaving it takes them out.
+            unset($this->ledger, $this->matching, $this->recurring);
         }
     }
 
@@ -479,7 +486,7 @@ new #[Title('Activity')] class extends Component {
                 <flux:select.option value="">{{ __('Every category') }}</flux:select.option>
                 <flux:select.option value="none">{{ __('Uncategorized') }}</flux:select.option>
                 @foreach ($ledger->categories() as $category)
-                    <flux:select.option :value="$category->id">{{ $category->name }}</flux:select.option>
+                    <flux:select.option :value="$category->id">{{ $category->name }}{{ $category->hidden ? ' · '.__('hidden') : '' }}</flux:select.option>
                 @endforeach
             </flux:select>
         </div>

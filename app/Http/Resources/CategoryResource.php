@@ -23,6 +23,7 @@ class CategoryResource extends JsonResource
             'name' => $this->name,
             'hueIndex' => $this->hue_index,
             'isIncome' => $this->is_income,
+            'hidden' => $this->hidden,
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];
     }

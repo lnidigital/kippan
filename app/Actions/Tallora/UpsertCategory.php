@@ -19,6 +19,7 @@ class UpsertCategory
             'name' => ['required', 'string', 'max:255'],
             'hueIndex' => ['required', 'integer', 'between:0,255'],
             'isIncome' => ['sometimes', 'boolean'],
+            'hidden' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -33,6 +34,8 @@ class UpsertCategory
             'name' => $input['name'],
             'hue_index' => $input['hueIndex'],
             'is_income' => (bool) ($input['isIncome'] ?? false),
+            // An older app that does not know the flag leaves it as it was.
+            'hidden' => array_key_exists('hidden', $input) ? (bool) $input['hidden'] : (bool) $category->hidden,
         ])->save();
 
         return $category;

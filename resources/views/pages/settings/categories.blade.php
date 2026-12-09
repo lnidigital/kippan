@@ -14,6 +14,9 @@ use Livewire\Attributes\Title;
  * apart, so a salary can never land in a spending envelope.
  */
 new #[Title('Categories')] class extends LedgerComponent {
+    /** Sees hidden categories, to count their entries and manage them. */
+    protected bool $withHidden = true;
+
     /** The app's twelve category colors. */
     public const HUES = 12;
 
@@ -21,11 +24,12 @@ new #[Title('Categories')] class extends LedgerComponent {
     public string $name = '';
     public int $hueIndex = 0;
     public bool $isIncome = false;
+    public bool $hidden = false;
 
     public function create(bool $income = false): void
     {
         $this->resetErrorBag();
-        $this->reset('categoryId', 'name');
+        $this->reset('categoryId', 'name', 'hidden');
         $this->isIncome = $income;
         // The next color along, so neighbours in the list are told apart.
         $this->hueIndex = count($this->ledger->categories()) % self::HUES;
@@ -46,6 +50,7 @@ new #[Title('Categories')] class extends LedgerComponent {
         $this->name = $category->name;
         $this->hueIndex = $category->hueIndex;
         $this->isIncome = $category->isIncome;
+        $this->hidden = $category->hidden;
 
         Flux::modal('category')->show();
     }
@@ -56,6 +61,7 @@ new #[Title('Categories')] class extends LedgerComponent {
             'name' => trim($this->name),
             'hueIndex' => $this->hueIndex,
             'isIncome' => $this->isIncome,
+            'hidden' => $this->hidden,
         ], UpsertCategory::rules());
 
         (new UpsertCategory)->handle($this->user(), $this->categoryId ?? ClientId::next('cat'), $input);
@@ -150,6 +156,9 @@ new #[Title('Categories')] class extends LedgerComponent {
                             <button type="button" wire:click="edit(@js($category->id))" wire:key="cat-{{ $category->id }}" class="flex w-full items-center gap-3 py-3 text-left" data-test="category-row">
                                 <span class="size-2.5 rounded-full" style="background: {{ Format::hue($category->hueIndex) }}"></span>
                                 <span class="flex-1 text-sm font-medium">{{ $category->name }}</span>
+                                @if ($category->hidden)
+                                    <flux:badge size="sm" icon="eye-slash" data-test="category-hidden-badge">{{ __('Hidden') }}</flux:badge>
+                                @endif
                                 <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ Format::plural($usage[$category->id] ?? 0, 'entry', 'entries') }}</span>
                             </button>
                         @empty
@@ -178,6 +187,12 @@ new #[Title('Categories')] class extends LedgerComponent {
                 </flux:field>
 
                 <flux:switch wire:model="isIncome" :label="__('This is money coming in')" data-test="category-income" />
+
+                <flux:field variant="inline">
+                    <flux:checkbox wire:model="hidden" data-test="category-hidden" />
+                    <flux:label>{{ __('Hide from Today, Activity, Budgets and Insights') }}</flux:label>
+                    <flux:description>{{ __('Its entries, budget and recurring bills are left out of every total, for example business spending on a personal card. Pick it in the Activity category filter to see them.') }}</flux:description>
+                </flux:field>
 
                 <div class="flex items-center gap-2">
                     @if ($categoryId)

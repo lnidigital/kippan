@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['client_id', 'name', 'hue_index', 'is_income'])]
+#[Fillable(['client_id', 'name', 'hue_index', 'is_income', 'hidden'])]
 class Category extends Model
 {
     /**
@@ -30,6 +30,7 @@ class Category extends Model
         return [
             'hue_index' => 'integer',
             'is_income' => 'boolean',
+            'hidden' => 'boolean',
         ];
     }
 
