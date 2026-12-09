@@ -5,6 +5,12 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
+        @if (session('invitation'))
+            <flux:callout icon="user-group" color="indigo" data-test="auth-invitation">
+                <flux:callout.text>{{ __('Log in to join :organization.', ['organization' => session('invitation.organization')]) }}</flux:callout.text>
+            </flux:callout>
+        @endif
+
         <x-passkey-verify />
 
         <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6">
@@ -14,7 +20,7 @@
             <flux:input
                 name="email"
                 :label="__('Email address')"
-                :value="old('email')"
+                :value="old('email', request('email'))"
                 type="email"
                 required
                 autofocus

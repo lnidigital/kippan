@@ -82,6 +82,40 @@ class OrganizationsTest extends TestCase
         $this->get($invitation->url())->assertSee('This invitation has been used or withdrawn.');
     }
 
+    public function test_a_guest_without_an_account_signs_up_with_the_email_filled_in_and_joins(): void
+    {
+        $owner = User::factory()->create(['email' => 'owner@example.com', 'name' => 'Owner']);
+        $owner->organization()->update(['name' => 'Family']);
+        $invitation = $owner->organization()->invitations()->create(['email' => 'new@example.com', 'token' => str_repeat('a', 40), 'invited_by' => $owner->id]);
+
+        $this->get($invitation->url())->assertRedirect(route('register', ['email' => 'new@example.com']));
+        $this->get(route('register', ['email' => 'new@example.com']))
+            ->assertOk()
+            ->assertSee('value="new@example.com"', false)
+            ->assertSee('Create your account to join Family');
+
+        // Signing up comes straight back to the invitation, which accepts it.
+        $this->post(route('register.store'), [
+            'name' => 'New Person', 'email' => 'new@example.com',
+            'password' => 'a-Long-password-9', 'password_confirmation' => 'a-Long-password-9',
+        ])->assertRedirect($invitation->url());
+        $this->get($invitation->url())->assertRedirect(route('today'));
+
+        $joined = User::where('email', 'new@example.com')->sole();
+        $this->assertSame('Family', $joined->organization()->name);
+        $this->assertTrue($joined->hasVerifiedEmail(), 'the emailed link proves the address');
+    }
+
+    public function test_a_guest_with_an_account_is_sent_to_log_in_with_the_email_filled_in(): void
+    {
+        $owner = User::factory()->create(['email' => 'owner@example.com']);
+        User::factory()->create(['email' => 'partner@example.com']);
+        $invitation = $owner->organization()->invitations()->create(['email' => 'Partner@example.com', 'token' => str_repeat('b', 40), 'invited_by' => $owner->id]);
+
+        $this->get($invitation->url())->assertRedirect(route('login', ['email' => 'Partner@example.com']));
+        $this->get(route('login', ['email' => 'Partner@example.com']))->assertSee('value="Partner@example.com"', false)->assertSee('Log in to join');
+    }
+
     public function test_only_the_owner_manages_the_organization_and_a_member_can_leave(): void
     {
         $owner = User::factory()->create();

@@ -44,6 +44,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // Signed in, but not necessarily verified: a newly registered invitee can join straight away.
-Route::get('invitations/{token}', InvitationController::class)->middleware('auth')->name('invitations.accept');
+// Open to guests: someone without an account is sent to sign up, then back here.
+Route::get('invitations/{token}', InvitationController::class)->name('invitations.accept');
 
 require __DIR__.'/settings.php';
