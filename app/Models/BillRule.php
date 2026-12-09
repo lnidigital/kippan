@@ -6,6 +6,7 @@ use App\Enums\Cadence;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -48,6 +49,14 @@ class BillRule extends Model
             'ends_on' => 'date',
             'paused' => 'boolean',
         ];
+    }
+
+    /**
+     * @return HasMany<BillRuleComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(BillRuleComment::class);
     }
 
     /**

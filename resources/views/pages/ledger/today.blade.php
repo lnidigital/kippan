@@ -331,4 +331,8 @@ new #[Title('Today')] class extends Component {
     {{-- Keyed so a refresh of the page never redraws the open dialog. --}}
     <livewire:ledger.entry-form wire:key="entry-form" />
     <livewire:ledger.bill-detail />
+    @if (is_string($openBill = request()->query('bill')) && $openBill !== '')
+        {{-- Opened from a notification or email link. --}}
+        <div x-data x-init="$nextTick(() => $dispatch('open-bill', { id: @js($openBill) }))"></div>
+    @endif
 </div>

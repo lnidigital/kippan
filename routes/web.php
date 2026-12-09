@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Tallora\AttachmentFileController;
+use App\Http\Controllers\Tallora\BillLinkController;
 use App\Http\Controllers\Tallora\EntryLinkController;
 use App\Http\Controllers\Tallora\ExportController;
 use App\Http\Controllers\Tallora\ImportFileController;
@@ -34,6 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/organizations', 'pages::settings.organizations')->name('ledger.organizations');
     Route::get('entries/{organization}/{entry}', EntryLinkController::class)->whereNumber('organization')->name('entries.show');
     Route::get('perks/{organization}/{perk}', PerkLinkController::class)->whereNumber(['organization', 'perk'])->name('perks.show');
+    Route::get('bills/{organization}/{bill}', BillLinkController::class)->whereNumber('organization')->name('bills.show');
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->whereNumber('organization')->name('organizations.switch');
     Route::get('settings/data/backup', [ExportController::class, 'backup'])->name('ledger.backup');
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');

@@ -79,6 +79,7 @@ class NotificationController extends Controller
         $organizationId = $data['organization_id'] ?? null;
         $entryId = $data['entry_id'] ?? null;
         $perkId = $data['perk_id'] ?? null;
+        $billId = $data['bill_id'] ?? null;
         if (preg_match('#/entries/(\d+)/([^/?\#]+)#', $url, $m) === 1) {
             $organizationId ??= (int) $m[1];
             $entryId ??= rawurldecode($m[2]);
@@ -97,6 +98,7 @@ class NotificationController extends Controller
             'organization_id' => $organizationId !== null ? (int) $organizationId : null,
             'entry_id' => $entryId,
             'perk_id' => $perkId !== null ? (int) $perkId : null,
+            'bill_id' => $billId,
             'read' => $notification->read_at !== null,
             'created_at' => $notification->created_at?->toIso8601String(),
         ];

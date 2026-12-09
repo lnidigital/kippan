@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupController;
+use App\Http\Controllers\Api\V1\BillCommentController;
 use App\Http\Controllers\Api\V1\BillRuleController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CommentController;
@@ -54,6 +55,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('transactions/{transaction}/comments', [CommentController::class, 'store'])->name('comments.store');
         Route::put('transactions/{transaction}/needs-look', [CommentController::class, 'flag'])->name('comments.flag');
         Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->whereNumber('comment')->name('comments.destroy');
+        Route::get('bill-rules/{bill}/comments', [BillCommentController::class, 'index'])->name('bill-comments.index');
+        Route::post('bill-rules/{bill}/comments', [BillCommentController::class, 'store'])->name('bill-comments.store');
+        Route::delete('bill-comments/{comment}', [BillCommentController::class, 'destroy'])->whereNumber('comment')->name('bill-comments.destroy');
 
         Route::get('entry-extras', [TagController::class, 'extras'])->name('entry-extras');
         Route::post('transactions/{transaction}/tags', [TagController::class, 'store'])->name('tags.store');
