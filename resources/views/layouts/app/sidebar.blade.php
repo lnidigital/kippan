@@ -6,7 +6,7 @@
     <body class="min-h-screen bg-white dark:bg-zinc-800">
         <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
+                <x-app-logo :sidebar="true" href="{{ route('today') }}" wire:navigate.hover />
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
@@ -32,20 +32,20 @@
 
             <flux:sidebar.nav>
                 <flux:sidebar.group class="grid">
-                    <flux:sidebar.item icon="sun" :href="route('today')" :current="request()->routeIs('today')" wire:navigate data-test="nav-today">
+                    <flux:sidebar.item icon="sun" :href="route('today')" :current="request()->routeIs('today')" wire:navigate.hover data-test="nav-today">
                         {{ __('Today') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="list-bullet" :href="route('activity')" :current="request()->routeIs('activity')" wire:navigate data-test="nav-activity">
+                    <flux:sidebar.item icon="list-bullet" :href="route('activity')" :current="request()->routeIs('activity')" wire:navigate.hover data-test="nav-activity">
                         {{ __('Activity') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="wallet" :href="route('budgets')" :current="request()->routeIs('budgets')" wire:navigate data-test="nav-budgets">
+                    <flux:sidebar.item icon="wallet" :href="route('budgets')" :current="request()->routeIs('budgets')" wire:navigate.hover data-test="nav-budgets">
                         {{ __('Budgets') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="chart-bar" :href="route('insights')" :current="request()->routeIs('insights')" wire:navigate data-test="nav-insights">
+                    <flux:sidebar.item icon="chart-bar" :href="route('insights')" :current="request()->routeIs('insights')" wire:navigate.hover data-test="nav-insights">
                         {{ __('Insights') }}
                     </flux:sidebar.item>
                     @if (auth()->user()->organization()->cardPerks()->exists())
-                        <flux:sidebar.item icon="gift" :href="route('perks')" :current="request()->routeIs('perks')" wire:navigate data-test="nav-perks">
+                        <flux:sidebar.item icon="gift" :href="route('perks')" :current="request()->routeIs('perks')" wire:navigate.hover data-test="nav-perks">
                             {{ __('Perks') }}
                         </flux:sidebar.item>
                     @endif
@@ -63,7 +63,7 @@
             <flux:spacer />
 
             <flux:sidebar.nav>
-                <flux:sidebar.item icon="user" :href="route('ledger.accounts')" :current="request()->routeIs('profile.edit', 'appearance.edit', 'security.edit', 'ledger.*')" wire:navigate data-test="nav-me">
+                <flux:sidebar.item icon="user" :href="route('ledger.accounts')" :current="request()->routeIs('profile.edit', 'appearance.edit', 'security.edit', 'ledger.*')" wire:navigate.hover data-test="nav-me">
                     {{ __('Me') }}
                 </flux:sidebar.item>
             </flux:sidebar.nav>

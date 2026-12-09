@@ -89,18 +89,21 @@ final readonly class LedgerData
 
     public static function forUser(User $user): self
     {
-        $accountIds = $user->accounts()->pluck('client_id', 'id')->all();
-        $categoryIds = $user->categories()->pluck('client_id', 'id')->all();
+        // Each table once: the id-to-client-id maps come from the rows already loaded.
+        $accountRows = $user->accounts()->orderBy('id')->get();
+        $categoryRows = $user->categories()->orderBy('id')->get();
+        $accountIds = $accountRows->pluck('client_id', 'id')->all();
+        $categoryIds = $categoryRows->pluck('client_id', 'id')->all();
 
         return new self(
-            accounts: array_values($user->accounts()->orderBy('id')->get()->map(fn (AccountModel $a) => new Account(
+            accounts: array_values($accountRows->map(fn (AccountModel $a) => new Account(
                 id: $a->client_id,
                 name: $a->name,
                 kind: $a->kind,
                 openingCents: $a->opening_cents,
                 archived: $a->archived,
             ))->all()),
-            categories: array_values($user->categories()->orderBy('id')->get()->map(fn (CategoryModel $c) => new Category(
+            categories: array_values($categoryRows->map(fn (CategoryModel $c) => new Category(
                 id: $c->client_id,
                 name: $c->name,
                 hueIndex: $c->hue_index,

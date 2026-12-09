@@ -43,9 +43,17 @@ final class Ledger
      */
     public static function forUser(User $user, DateTimeImmutable $today, bool $withHidden = false): self
     {
-        $data = LedgerData::forUser($user);
+        $organization = $user->organization();
+        $day = Day::only($today);
+        $memo = app(LedgerMemo::class);
 
-        return new self($withHidden ? $data : $data->withoutHidden(), $user->organization()->period_start_day, Day::only($today));
+        // Loaded once per request and organization; the two views of it are cheap to make.
+        $data = $memo->remember('data:'.$organization->id, fn () => LedgerData::forUser($user));
+
+        return $memo->remember(
+            implode(':', ['ledger', $organization->id, $organization->period_start_day, $day->format('Y-m-d'), (int) $withHidden]),
+            fn () => new self($withHidden ? $data : $data->withoutHidden(), $organization->period_start_day, $day),
+        );
     }
 
     // ── Reference data ──────────────────────────────────────────────────────
