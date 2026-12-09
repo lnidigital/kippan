@@ -65,6 +65,11 @@ return [
             'transport' => 'resend',
         ],
 
+        // Mailgun's HTTP API; settings in config/services.php.
+        'mailgun' => [
+            'transport' => 'mailgun',
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
