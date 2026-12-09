@@ -226,6 +226,24 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Phones signed in to the app, that pushes go to.
+     *
+     * @return HasMany<DeviceToken, $this>
+     */
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function routeNotificationForFcm(): array
+    {
+        return array_values($this->deviceTokens()->get()->map(fn (DeviceToken $token): string => $token->device_token)->all());
+    }
+
+    /**
      * The working organization's recurringDismissals.
      *
      * @return HasMany<RecurringDismissal, Organization>

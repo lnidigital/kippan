@@ -4,6 +4,7 @@ namespace Tests\Feature\Tallora;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\MentionedInComment;
 use App\Tallora\Mentions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -152,5 +153,31 @@ class MentionsTest extends TestCase
         $this->get(route('today', ['entry' => 'txn-1']))->assertSee('open-entry', false);
 
         $this->actingAs(User::factory()->create())->get(route('entries.show', [$shared->id, 'txn-1']))->assertNotFound();
+    }
+
+    public function test_a_mention_is_pushed_to_the_phones_of_the_person_mentioned(): void
+    {
+        Notification::fake();
+        [$seong, $kim] = $this->household();
+        $kim->deviceTokens()->create(['device_token' => 'phone-of-kim', 'platform' => 'android']);
+
+        // Not until Firebase is set up.
+        config(['firebase.projects.app.credentials' => null]);
+        $this->actingAs($seong);
+        Livewire::test('ledger.entry-form')->call('open', 'txn-1')->set('comment', '@Jane what was this for?')->call('addComment');
+        Notification::assertSentTo($kim, MentionedInComment::class, fn (MentionedInComment $n, array $channels) => ! in_array(PushChannel::class, $channels, true));
+
+        config(['firebase.projects.app.credentials' => '{"type":"service_account"}']);
+        Livewire::test('ledger.entry-form')->call('open', 'txn-1')->set('comment', '@Jane and this?')->call('addComment');
+        Notification::assertSentTo($kim, MentionedInComment::class, function (MentionedInComment $n, array $channels) use ($kim, $seong) {
+            if (! in_array(PushChannel::class, $channels, true)) {
+                return false;
+            }
+            $push = $n->toFcm($kim);
+
+            return $push->notification->title === 'Seong Bae asked you about Costco'
+                && $push->notification->body === '@Jane and this?'
+                && $push->data === ['kind' => 'entry-mention', 'organization_id' => (string) $seong->organization()->id, 'entry_id' => 'txn-1'];
+        });
     }
 }

@@ -4,12 +4,15 @@ namespace App\Notifications;
 
 use App\Models\CardPerkComment;
 use App\Models\User;
+use App\Notifications\Concerns\SendsPush;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
 class MentionedOnPerk extends Notification
 {
+    use SendsPush;
+
     public function __construct(public CardPerkComment $comment) {}
 
     /**
@@ -17,8 +20,13 @@ class MentionedOnPerk extends Notification
      */
     public function via(object $notifiable): array
     {
-        // Always on the Notifications page; by email unless the person turned those off.
-        return $notifiable instanceof User && $notifiable->mention_emails === false ? ['database'] : ['database', 'mail'];
+        // Always on the Notifications page; by email unless the person turned those
+        // off; and to their phones when the app is signed in on one.
+        return [
+            'database',
+            ...($notifiable instanceof User && $notifiable->mention_emails === false ? [] : ['mail']),
+            ...$this->pushChannels($notifiable),
+        ];
     }
 
     /**
@@ -37,6 +45,23 @@ class MentionedOnPerk extends Notification
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $perk->organization->name,
             'url' => route('perks.show', [$perk->organization_id, $perk->id]),
+        ];
+    }
+
+    /** @return array<string, string|int> */
+    protected function pushData(): array
+    {
+        $perk = $this->comment->cardPerk;
+
+        return ['kind' => 'perk-mention', 'organization_id' => $perk->organization_id, 'perk_id' => $perk->id];
+    }
+
+    /** @return array{string, string} */
+    protected function pushText(): array
+    {
+        return [
+            __(':name mentioned you on :perk', ['name' => $this->comment->user->name ?? __('Someone'), 'perk' => Str::limit($this->comment->cardPerk->name, 40)]),
+            Str::limit($this->comment->body, 180),
         ];
     }
 

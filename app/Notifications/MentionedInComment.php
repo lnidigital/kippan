@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\TransactionComment;
 use App\Models\User;
+use App\Notifications\Concerns\SendsPush;
 use App\Tallora\Format;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -14,6 +15,8 @@ use Illuminate\Support\Str;
  */
 class MentionedInComment extends Notification
 {
+    use SendsPush;
+
     public function __construct(public TransactionComment $comment) {}
 
     /**
@@ -21,8 +24,13 @@ class MentionedInComment extends Notification
      */
     public function via(object $notifiable): array
     {
-        // Always on the Notifications page; by email unless the person turned those off.
-        return $notifiable instanceof User && $notifiable->mention_emails === false ? ['database'] : ['database', 'mail'];
+        // Always on the Notifications page; by email unless the person turned those
+        // off; and to their phones when the app is signed in on one.
+        return [
+            'database',
+            ...($notifiable instanceof User && $notifiable->mention_emails === false ? [] : ['mail']),
+            ...$this->pushChannels($notifiable),
+        ];
     }
 
     /**
@@ -45,6 +53,28 @@ class MentionedInComment extends Notification
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $organization->name,
             'url' => route('entries.show', [$organization->id, $transaction->client_id]),
+        ];
+    }
+
+    /** @return array<string, string|int> */
+    protected function pushData(): array
+    {
+        $transaction = $this->comment->transaction;
+
+        return ['kind' => 'entry-mention', 'organization_id' => $transaction->organization_id, 'entry_id' => $transaction->client_id];
+    }
+
+    /** @return array{string, string} */
+    protected function pushText(): array
+    {
+        $transaction = $this->comment->transaction;
+        $what = $transaction->note !== null && $transaction->note !== ''
+            ? $transaction->note
+            : ($transaction->category->name ?? __('an entry'));
+
+        return [
+            __(':name asked you about :what', ['name' => $this->comment->user->name ?? __('Someone'), 'what' => Str::limit($what, 40)]),
+            Str::limit($this->comment->body, 180),
         ];
     }
 
