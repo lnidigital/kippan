@@ -52,6 +52,8 @@ class MentionedInComment extends Notification
             'title' => $what.' · '.Format::money(abs($transaction->amount_cents), $organization->currency_symbol).' · '.$transaction->date->format('j M'),
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $organization->name,
+            'organization_id' => $organization->id,
+            'entry_id' => $transaction->client_id,
             'url' => route('entries.show', [$organization->id, $transaction->client_id]),
         ];
     }

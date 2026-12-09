@@ -44,6 +44,8 @@ class MentionedOnPerk extends Notification
             'title' => $perk->name,
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $perk->organization->name,
+            'organization_id' => $perk->organization_id,
+            'perk_id' => $perk->id,
             'url' => route('perks.show', [$perk->organization_id, $perk->id]),
         ];
     }
