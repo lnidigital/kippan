@@ -25,11 +25,12 @@ new #[Title('Categories')] class extends LedgerComponent {
     public int $hueIndex = 0;
     public bool $isIncome = false;
     public bool $hidden = false;
+    public string $description = '';
 
     public function create(bool $income = false): void
     {
         $this->resetErrorBag();
-        $this->reset('categoryId', 'name', 'hidden');
+        $this->reset('categoryId', 'name', 'hidden', 'description');
         $this->isIncome = $income;
         // The next color along, so neighbours in the list are told apart.
         $this->hueIndex = count($this->ledger->categories()) % self::HUES;
@@ -51,6 +52,7 @@ new #[Title('Categories')] class extends LedgerComponent {
         $this->hueIndex = $category->hueIndex;
         $this->isIncome = $category->isIncome;
         $this->hidden = $category->hidden;
+        $this->description = $category->description ?? '';
 
         Flux::modal('category')->show();
     }
@@ -62,6 +64,7 @@ new #[Title('Categories')] class extends LedgerComponent {
             'hueIndex' => $this->hueIndex,
             'isIncome' => $this->isIncome,
             'hidden' => $this->hidden,
+            'description' => trim($this->description),
         ], UpsertCategory::rules());
 
         (new UpsertCategory)->handle($this->user(), $this->categoryId ?? ClientId::next('cat'), $input);
@@ -155,7 +158,12 @@ new #[Title('Categories')] class extends LedgerComponent {
                         @forelse ($list as $category)
                             <button type="button" wire:click="edit(@js($category->id))" wire:key="cat-{{ $category->id }}" class="flex w-full items-center gap-3 py-3 text-left" data-test="category-row">
                                 <span class="size-2.5 rounded-full" style="background: {{ Format::hue($category->hueIndex) }}"></span>
-                                <span class="flex-1 text-sm font-medium">{{ $category->name }}</span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-medium">{{ $category->name }}</span>
+                                    @if ($category->description)
+                                        <span class="block truncate text-xs text-zinc-500 dark:text-zinc-400" data-test="category-row-description">{{ $category->description }}</span>
+                                    @endif
+                                </span>
                                 @if ($category->hidden)
                                     <flux:badge size="sm" icon="eye-slash" data-test="category-hidden-badge">{{ __('Hidden') }}</flux:badge>
                                 @endif
@@ -174,6 +182,7 @@ new #[Title('Categories')] class extends LedgerComponent {
                 <flux:heading size="lg">{{ $categoryId ? __('Edit category') : __('New category') }}</flux:heading>
 
                 <flux:input wire:model="name" :label="__('Name')" data-test="category-name" />
+                <flux:textarea wire:model="description" rows="2" :label="__('Description')" :placeholder="__('What goes here, e.g. supermarket and farmers market, not eating out')" data-test="category-description" />
 
                 <flux:field>
                     <flux:label>{{ __('Color') }}</flux:label>

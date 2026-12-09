@@ -3402,77 +3402,88 @@
               "name": "Groceries",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-eating-out",
               "name": "Eating out",
               "hueIndex": 3,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-transport",
               "name": "Transport",
               "hueIndex": 6,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-home",
               "name": "Home",
               "hueIndex": 0,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-health",
               "name": "Health",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "Fun",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-shopping",
               "name": "Shopping",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-bills",
               "name": "Bills",
               "hueIndex": 9,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-salary",
               "name": "Salary",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-freelance",
               "name": "Freelance",
               "hueIndex": 10,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -6159,77 +6170,88 @@
               "name": "Groceries",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-eating-out",
               "name": "Eating out",
               "hueIndex": 3,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-transport",
               "name": "Transport",
               "hueIndex": 6,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-home",
               "name": "Home",
               "hueIndex": 0,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-health",
               "name": "Health",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "Fun",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-shopping",
               "name": "Shopping",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-bills",
               "name": "Bills",
               "hueIndex": 9,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-salary",
               "name": "Salary",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-freelance",
               "name": "Freelance",
               "hueIndex": 10,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -8925,77 +8947,88 @@
               "name": "Groceries",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-eating-out",
               "name": "Eating out",
               "hueIndex": 3,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-transport",
               "name": "Transport",
               "hueIndex": 6,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-home",
               "name": "Home",
               "hueIndex": 0,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-health",
               "name": "Health",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "Fun",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-shopping",
               "name": "Shopping",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-bills",
               "name": "Bills",
               "hueIndex": 9,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-salary",
               "name": "Salary",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-freelance",
               "name": "Freelance",
               "hueIndex": 10,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -11540,42 +11573,48 @@
               "name": "Food",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "fun",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-pay",
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-trip",
               "name": "Trip",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-car",
               "name": "Car",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -12433,42 +12472,48 @@
               "name": "Food",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "fun",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-pay",
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-trip",
               "name": "Trip",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-car",
               "name": "Car",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -13335,42 +13380,48 @@
               "name": "Food",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "fun",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-pay",
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-trip",
               "name": "Trip",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-car",
               "name": "Car",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -14194,42 +14245,48 @@
               "name": "Food",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "fun",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-pay",
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-trip",
               "name": "Trip",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-car",
               "name": "Car",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },
@@ -15097,42 +15154,48 @@
               "name": "Food",
               "hueIndex": 1,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-fun",
               "name": "fun",
               "hueIndex": 2,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-rent",
               "name": "Rent",
               "hueIndex": 7,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-pay",
               "name": "Pay",
               "hueIndex": 11,
               "isIncome": true,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-trip",
               "name": "Trip",
               "hueIndex": 4,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             },
             {
               "id": "cat-car",
               "name": "Car",
               "hueIndex": 5,
               "isIncome": false,
-              "hidden": false
+              "hidden": false,
+              "description": null
             }
           ]
         },

@@ -92,4 +92,17 @@ class StarterLedgerTest extends TestCase
 
         Livewire::test('pages::settings.categories')->assertDontSee('Start with the default categories?');
     }
+
+    public function test_starter_categories_come_with_a_description(): void
+    {
+        $user = User::factory()->create();
+        $user->categories()->delete();
+        (new SeedStarterLedger)->categoriesOnly($user);
+
+        $this->assertSame(
+            'Regular household bills: electricity, water, gas, internet, phone, insurance and subscriptions.',
+            $user->categories()->where('name', 'Bills')->value('description'),
+        );
+        $this->assertSame(0, $user->categories()->whereNull('description')->count());
+    }
 }

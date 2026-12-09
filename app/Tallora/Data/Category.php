@@ -10,6 +10,7 @@ final readonly class Category
         public int $hueIndex,
         public bool $isIncome = false,
         public bool $hidden = false,
+        public ?string $description = null,
     ) {}
 
     /**
@@ -23,6 +24,7 @@ final readonly class Category
             hueIndex: (int) ($json['hueIndex'] ?? 0),
             isIncome: (bool) ($json['isIncome'] ?? false),
             hidden: (bool) ($json['hidden'] ?? false),
+            description: isset($json['description']) && $json['description'] !== '' ? (string) $json['description'] : null,
         );
     }
 }

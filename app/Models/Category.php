@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['client_id', 'name', 'hue_index', 'is_income', 'hidden'])]
+#[Fillable(['client_id', 'name', 'description', 'hue_index', 'is_income', 'hidden'])]
 class Category extends Model
 {
     /**

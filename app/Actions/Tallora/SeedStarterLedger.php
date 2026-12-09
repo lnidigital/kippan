@@ -21,19 +21,19 @@ class SeedStarterLedger
         ['Cash', 'cash'],
     ];
 
-    /** @var list<array{0: string, 1: int, 2: bool}> Name, colour, income. */
+    /** @var list<array{0: string, 1: int, 2: bool, 3: string}> Name, colour, income, description. */
     public const CATEGORIES = [
-        ['Groceries', 4, false],
-        ['Eating out', 3, false],
-        ['Transport', 6, false],
-        ['Home', 0, false],
-        ['Health', 5, false],
-        ['Fun', 1, false],
-        ['Shopping', 2, false],
-        ['Rent', 7, false],
-        ['Bills', 9, false],
-        ['Salary', 11, true],
-        ['Freelance', 10, true],
+        ['Groceries', 4, false, 'Supermarket, farmers market and other food you cook at home.'],
+        ['Eating out', 3, false, 'Restaurants, cafés, coffee, takeaway and food delivery.'],
+        ['Transport', 6, false, 'Fuel, parking, tolls, buses and trains, taxis and rideshare, car repairs.'],
+        ['Home', 0, false, 'Things for the house: furniture, repairs, cleaning and household supplies. Not rent or utilities.'],
+        ['Health', 5, false, 'Doctor, dentist, pharmacy, prescriptions, glasses and the gym.'],
+        ['Fun', 1, false, 'Hobbies, outings, movies, concerts, games and trips.'],
+        ['Shopping', 2, false, 'Clothes, electronics, gifts and other personal purchases.'],
+        ['Rent', 7, false, 'Rent or mortgage payment for where you live.'],
+        ['Bills', 9, false, 'Regular household bills: electricity, water, gas, internet, phone, insurance and subscriptions.'],
+        ['Salary', 11, true, 'Pay from your job.'],
+        ['Freelance', 10, true, 'Income from side work, contracts and gigs.'],
     ];
 
     /**
@@ -77,8 +77,8 @@ class SeedStarterLedger
 
     private function categories(User $user): void
     {
-        foreach (self::CATEGORIES as [$name, $hue, $income]) {
-            (new UpsertCategory)->handle($user, ClientId::next('cat'), ['name' => $name, 'hueIndex' => $hue, 'isIncome' => $income]);
+        foreach (self::CATEGORIES as [$name, $hue, $income, $description]) {
+            (new UpsertCategory)->handle($user, ClientId::next('cat'), ['name' => $name, 'hueIndex' => $hue, 'isIncome' => $income, 'description' => $description]);
         }
     }
 }

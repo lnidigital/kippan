@@ -60,6 +60,7 @@ class RestoreBackup
 
             'stores.categories.items.*.id' => $id,
             'stores.categories.items.*.name' => ['present', 'nullable', 'string', 'max:255'],
+            'stores.categories.items.*.description' => ['sometimes', 'nullable', 'string', 'max:500'],
             'stores.categories.items.*.hueIndex' => ['required', 'integer', 'between:0,255'],
             'stores.categories.items.*.isIncome' => ['sometimes', 'boolean'],
             'stores.categories.items.*.hidden' => ['sometimes', 'boolean'],
@@ -146,6 +147,7 @@ class RestoreBackup
             $this->insert('categories', array_map(fn (array $item) => $row([
                 'client_id' => $item['id'],
                 'name' => $item['name'] ?? '',
+                'description' => $item['description'] ?? null,
                 'hue_index' => $item['hueIndex'],
                 'is_income' => $item['isIncome'] ?? false,
                 'hidden' => $item['hidden'] ?? false,

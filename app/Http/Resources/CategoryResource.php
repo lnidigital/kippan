@@ -21,6 +21,7 @@ class CategoryResource extends JsonResource
         return [
             'id' => $this->client_id,
             'name' => $this->name,
+            'description' => $this->description,
             'hueIndex' => $this->hue_index,
             'isIncome' => $this->is_income,
             'hidden' => $this->hidden,

@@ -109,6 +109,7 @@ final readonly class LedgerData
                 hueIndex: $c->hue_index,
                 isIncome: $c->is_income,
                 hidden: $c->hidden,
+                description: $c->description,
             ))->all()),
             envelopes: array_values($user->envelopes()->orderBy('id')->get()->map(fn (EnvelopeModel $e) => new Envelope(
                 id: $e->client_id,

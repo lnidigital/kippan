@@ -96,4 +96,29 @@ class HiddenCategoryTest extends TestCase
         $this->putJson('/api/v1/categories/cat-biz', ['name' => 'Business costs', 'hueIndex' => 2, 'hidden' => false])->assertSuccessful();
         $this->assertFalse((bool) $this->user->categories()->where('client_id', 'cat-biz')->value('hidden'));
     }
+
+    public function test_a_category_has_a_description_on_the_web_and_in_the_api(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.categories')
+            ->call('create')
+            ->set('name', 'Groceries plus')
+            ->set('description', '  Supermarket, not eating out  ')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $category = $user->categories()->where('name', 'Groceries plus')->sole();
+        $this->assertSame('Supermarket, not eating out', $category->description);
+        $this->get(route('ledger.categories'))->assertSee('Supermarket, not eating out');
+        $this->getJson('/api/v1/categories')->assertJsonFragment(['description' => 'Supermarket, not eating out']);
+
+        // An older app that does not send it leaves it alone; sending it blank clears it.
+        $base = ['id' => $category->client_id, 'name' => 'Groceries plus', 'hueIndex' => 1];
+        $this->putJson('/api/v1/categories/'.$category->client_id, $base)->assertSuccessful();
+        $this->assertSame('Supermarket, not eating out', $category->fresh()->description);
+        $this->putJson('/api/v1/categories/'.$category->client_id, [...$base, 'description' => ''])->assertSuccessful();
+        $this->assertNull($category->fresh()->description);
+    }
 }
