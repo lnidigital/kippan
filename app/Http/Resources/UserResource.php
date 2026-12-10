@@ -25,6 +25,7 @@ class UserResource extends JsonResource
             'dismissed_notices' => $this->dismissed_notices ?? [],
             'mention_emails' => $this->mention_emails ?? true,
             'email_verified_at' => $this->email_verified_at,
+            'two_factor_enabled' => $this->resource->hasEnabledTwoFactorAuthentication(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

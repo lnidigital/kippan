@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 class AuthController extends Controller
 {
@@ -41,7 +42,43 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            $this->checkTwoFactor($user, $request);
+        }
+
         return $this->tokenResponse($user, $request->string('device_name')->toString());
+    }
+
+    /**
+     * With 2FA on, sign-in also needs a code from the authenticator app or an
+     * unused recovery code. Without one the answer says a code is needed, so
+     * the app can ask for it; the password is not accepted on its own.
+     */
+    private function checkTwoFactor(User $user, Request $request): void
+    {
+        $code = trim($request->string('code')->toString());
+        $recovery = trim($request->string('recovery_code')->toString());
+
+        if ($code === '' && $recovery === '') {
+            throw ValidationException::withMessages(['code' => [__('Enter the code from your authenticator app.')]])
+                ->status(Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($code !== '') {
+            if (app(TwoFactorAuthenticationProvider::class)->verify(decrypt((string) $user->two_factor_secret), $code)) {
+                return;
+            }
+
+            throw ValidationException::withMessages(['code' => [__('That code is not right. Try the latest one.')]]);
+        }
+
+        if (in_array($recovery, $user->recoveryCodes(), true)) {
+            $user->replaceRecoveryCode($recovery);
+
+            return;
+        }
+
+        throw ValidationException::withMessages(['recovery_code' => [__('That recovery code is not right, or was used already.')]]);
     }
 
     /**

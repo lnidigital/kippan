@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\EnvelopeController;
 use App\Http\Controllers\Api\V1\NoticeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrganizationController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TagController;
 use App\Http\Controllers\Api\V1\TransactionController;
@@ -30,6 +31,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('user', [AuthController::class, 'user'])->name('user');
         Route::delete('user', [AuthController::class, 'destroy'])->middleware('throttle:6,1')->name('user.destroy');
+        Route::put('user', [ProfileController::class, 'update'])->name('user.update');
+        Route::middleware('throttle:6,1')->group(function () {
+            Route::put('user/password', [ProfileController::class, 'password'])->name('user.password');
+            Route::post('user/two-factor', [ProfileController::class, 'enableTwoFactor'])->name('user.two-factor.enable');
+            Route::post('user/two-factor/confirm', [ProfileController::class, 'confirmTwoFactor'])->name('user.two-factor.confirm');
+            Route::post('user/two-factor/recovery-codes', [ProfileController::class, 'recoveryCodes'])->name('user.two-factor.codes');
+            Route::delete('user/two-factor', [ProfileController::class, 'disableTwoFactor'])->name('user.two-factor.disable');
+        });
         Route::post('device-tokens', [DeviceTokenController::class, 'store'])->name('device-tokens.store');
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifications/unread', [NotificationController::class, 'unread'])->name('notifications.unread');
