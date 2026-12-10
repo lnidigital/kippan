@@ -78,6 +78,16 @@ By default, the admin account starts with the same starter set every new user ge
 
 The data depends only on the date it's built for. Seeding twice on the same day gives the same entries.
 
+## App store review account
+
+Reviewers at Apple and Google sign in with a demo account. Create or refresh it, on production too:
+
+```bash
+php artisan kippan:review-account
+```
+
+It signs in as `demo@lnidigital.com` / `password` (change them with `--email=` and `--password=`), has two-factor turned off, and owns a "Demo household" with about three months of entries ending today, budgets, recurring bills, card perks and an open question. A partner, Jamie (`jamie.demo@example.com`, who cannot sign in), shares it. Each run rebuilds only that household, and removes anyone a reviewer invited, so run it again before each submission to bring the dates up to today. Nothing else is touched.
+
 ## Common commands
 
 | Command | What it does |

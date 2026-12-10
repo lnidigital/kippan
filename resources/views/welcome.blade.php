@@ -115,7 +115,10 @@
         <footer class="border-t border-zinc-100 dark:border-zinc-800">
             <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-zinc-500 dark:text-zinc-400">
                 <span>© {{ now()->year }} Kippan</span>
-                <span>{{ __('Budgeting and expense tracking, kept simple.') }}</span>
+                <span class="flex items-center gap-4">
+                    <span>{{ __('Budgeting and expense tracking, kept simple.') }}</span>
+                    <a href="{{ route('privacy') }}" class="hover:underline">{{ __('Privacy') }}</a>
+                </span>
             </div>
         </footer>
 

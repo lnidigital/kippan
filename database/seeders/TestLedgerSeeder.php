@@ -43,7 +43,7 @@ class TestLedgerSeeder extends Seeder
 
         (new UpdateSettings)->handle($user, ['currencySymbol' => '$', 'periodStartDay' => 1]);
         (new RestoreBackup)->handle($user, $stores);
-        $this->extras($user, $stores['transactions']['items']);
+        self::extras($user, $stores['transactions']['items']);
 
         $this->command->info(sprintf(
             'Test data for %s: %d accounts, %d categories, %d envelopes, %d recurring rules, %d entries.',
@@ -62,7 +62,7 @@ class TestLedgerSeeder extends Seeder
      *
      * @param  list<array<string, mixed>>  $txns
      */
-    private function extras(User $user, array $txns): void
+    public static function extras(User $user, array $txns): void
     {
         $organization = $user->organization();
 

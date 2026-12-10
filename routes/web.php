@@ -12,6 +12,7 @@ use App\Http\Controllers\Tallora\TimezoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
+Route::view('privacy', 'privacy')->name('privacy');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // The starter kit's home. Login and the logo still point here.

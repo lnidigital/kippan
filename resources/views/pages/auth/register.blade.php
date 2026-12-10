@@ -71,5 +71,10 @@
             <span>{{ __('Already have an account?') }}</span>
             <flux:link :href="route('login')" wire:navigate>{{ __('Log in') }}</flux:link>
         </div>
+
+        <p class="text-center text-xs text-zinc-500 dark:text-zinc-400">
+            {{ __('By signing up you agree to how we handle your information in our') }}
+            <flux:link :href="route('privacy')">{{ __('privacy policy') }}</flux:link>.
+        </p>
     </div>
 </x-layouts::auth>

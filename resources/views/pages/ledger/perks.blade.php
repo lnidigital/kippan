@@ -86,6 +86,22 @@ new #[Title('Perks')] class extends LedgerComponent {
         unset($this->comments);
     }
 
+    /**
+     * "Show on Today": off means Not interested, for everyone in the
+     * organization. The credit stays listed here either way.
+     */
+    public function setOnToday(bool $on): void
+    {
+        $perk = $this->shown();
+
+        if ($perk === null) {
+            return;
+        }
+
+        $perk->hideFromToday($this->user(), hidden: ! $on);
+        unset($this->perks, $this->credits);
+    }
+
     public function deleteComment(int $id): void
     {
         if ($this->shown() !== null) {
@@ -162,6 +178,9 @@ new #[Title('Perks')] class extends LedgerComponent {
                                     <span class="truncate font-medium">{{ $c->perk->name }}</span>
                                     @if ($c->endingSoon())
                                         <flux:badge size="sm" color="amber">{{ $c->daysLeft === 0 ? __('Ends today') : __('Ends in :n days', ['n' => $c->daysLeft]) }}</flux:badge>
+                                    @endif
+                                    @if ($c->perk->hiddenFromToday())
+                                        <flux:badge size="sm" color="zinc" icon="eye-slash" data-test="perks-hidden-badge">{{ __('Not on Today') }}</flux:badge>
                                     @endif
                                 </div>
                                 <flux:text size="sm">{{ $c->cardName }} · {{ __('resets :date', ['date' => Format::shortDate($c->end->modify('+1 day'))]) }}</flux:text>
@@ -256,6 +275,24 @@ new #[Title('Perks')] class extends LedgerComponent {
                     </div>
                 @elseif ($state)
                     <flux:text>{{ __('Add a merchant or category to this credit under Manage card perks, and Kippan tracks how much of it you have used.') }}</flux:text>
+                @endif
+
+                @if ($shown->kind === 'credit')
+                    <div class="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" data-test="perk-detail-today">
+                        <flux:switch
+                            :label="__('Show on Today')"
+                            :checked="! $shown->hiddenFromToday()"
+                            x-on:change="$wire.setOnToday($event.target.checked)"
+                            data-test="perk-detail-today-switch"
+                        />
+                        <flux:text size="sm" class="mt-1">
+                            @if ($shown->hiddenFromToday())
+                                {{ __(':who marked this Not interested :when. It stays off Today for everyone in :org, but you will always find it here.', ['who' => $shown->today_hidden_by === auth()->id() ? __('You') : ($shown->todayHiddenBy?->name ?? __('Someone')), 'when' => $shown->today_hidden_at->diffForHumans(), 'org' => auth()->user()->organization()->name]) }}
+                            @else
+                                {{ __('Today reminds everyone in :org when this credit is about to reset with money left.', ['org' => auth()->user()->organization()->name]) }}
+                            @endif
+                        </flux:text>
+                    </div>
                 @endif
 
                 @if ($shown->notes)

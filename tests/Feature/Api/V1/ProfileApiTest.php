@@ -3,10 +3,12 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -73,5 +75,18 @@ class ProfileApiTest extends TestCase
         $this->deleteJson('/api/v1/user/two-factor', ['password' => 'Pass-word1!'])->assertNoContent();
         $this->assertFalse($user->refresh()->hasEnabledTwoFactorAuthentication());
         $this->postJson('/api/v1/auth/login', $login)->assertOk();
+    }
+
+    public function test_forgot_password_emails_a_reset_link_without_saying_who_has_an_account(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'me@example.com']);
+
+        $known = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'me@example.com'])->assertOk()->json('message');
+        $unknown = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk()->json('message');
+
+        $this->assertSame($known, $unknown);
+        Notification::assertSentTo($user, ResetPassword::class);
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'not-an-email'])->assertJsonValidationErrors('email');
     }
 }

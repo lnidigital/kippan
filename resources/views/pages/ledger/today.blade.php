@@ -1,6 +1,7 @@
 <?php
 
 use App\Tallora\Format;
+use Flux\Flux;
 use App\Tallora\Ledger;
 use App\Tallora\Perks\CreditTracker;
 use App\Tallora\Today;
@@ -47,7 +48,8 @@ new #[Title('Today')] class extends Component {
     #[Computed]
     public function creditsEnding(): array
     {
-        $perks = Auth::user()->organization()->cardPerks()->where('kind', 'credit')->get();
+        // Not the ones someone marked "Not interested": those stay on Perks.
+        $perks = Auth::user()->organization()->cardPerks()->where('kind', 'credit')->whereNull('today_hidden_at')->get();
 
         if ($perks->isEmpty()) {
             return [];
@@ -83,6 +85,21 @@ new #[Title('Today')] class extends Component {
     public function refreshLedger(): void
     {
         unset($this->ledger, $this->needsLook, $this->creditsEnding);
+    }
+
+    /** "Not interested": off Today for everyone in the organization, still on Perks. */
+    public function hidePerk(int $id): void
+    {
+        $perk = Auth::user()->organization()->cardPerks()->find($id);
+
+        if ($perk === null) {
+            return;
+        }
+
+        $perk->hideFromToday(Auth::user());
+        unset($this->creditsEnding);
+
+        Flux::toast(text: __(':name won\'t show on Today again. It is still on Perks.', ['name' => $perk->name]));
     }
 
     /** The "No budget set yet" card, closed for good. */
@@ -185,13 +202,21 @@ new #[Title('Today')] class extends Component {
             </div>
             <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
                 @foreach (array_slice($this->creditsEnding, 0, 3) as $c)
-                    <a href="{{ route('perks') }}" wire:navigate class="flex items-center justify-between gap-3 py-3" wire:key="ending-{{ $c->perk->id }}">
-                        <div class="min-w-0">
-                            <div class="truncate font-medium">{{ $c->perk->name }}</div>
-                            <flux:text size="sm">{{ $c->cardName }} · {{ $c->daysLeft === 0 ? __('ends today') : __('ends in :n days', ['n' => $c->daysLeft]) }}</flux:text>
-                        </div>
-                        <span class="shrink-0 font-semibold tabular-nums text-amber-600 dark:text-amber-400">{{ __(':left left', ['left' => Format::money($c->leftCents(), $this->symbol)]) }}</span>
-                    </a>
+                    <div class="flex items-center gap-1" wire:key="ending-{{ $c->perk->id }}" data-test="credits-ending-row">
+                        <a href="{{ route('perks', ['perk' => $c->perk->id]) }}" wire:navigate class="flex min-w-0 flex-1 items-center justify-between gap-3 py-3">
+                            <div class="min-w-0">
+                                <div class="truncate font-medium">{{ $c->perk->name }}</div>
+                                <flux:text size="sm">{{ $c->cardName }} · {{ $c->daysLeft === 0 ? __('ends today') : __('ends in :n days', ['n' => $c->daysLeft]) }}</flux:text>
+                            </div>
+                            <span class="shrink-0 font-semibold tabular-nums text-amber-600 dark:text-amber-400">{{ __(':left left', ['left' => Format::money($c->leftCents(), $this->symbol)]) }}</span>
+                        </a>
+                        <flux:dropdown position="bottom" align="end">
+                            <flux:button size="sm" variant="ghost" icon="ellipsis-vertical" :aria-label="__('More')" data-test="credits-ending-menu" />
+                            <flux:menu>
+                                <flux:menu.item icon="eye-slash" wire:click="hidePerk({{ $c->perk->id }})" data-test="credits-ending-hide">{{ __('Not interested') }}</flux:menu.item>
+                            </flux:menu>
+                        </flux:dropdown>
+                    </div>
                 @endforeach
             </flux:card>
         </section>

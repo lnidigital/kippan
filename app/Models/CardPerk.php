@@ -37,6 +37,7 @@ class CardPerk extends Model
             'rate_bp' => 'integer',
             'amount_cents' => 'integer',
             'month' => 'integer',
+            'today_hidden_at' => 'datetime',
         ];
     }
 
@@ -46,6 +47,29 @@ class CardPerk extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /** Marked "Not interested": not on Today for anyone, still on Perks. */
+    public function hiddenFromToday(): bool
+    {
+        return $this->today_hidden_at !== null;
+    }
+
+    /** Hides it from Today for the whole organization, or shows it again. */
+    public function hideFromToday(User $by, bool $hidden = true): void
+    {
+        $this->forceFill([
+            'today_hidden_at' => $hidden ? now() : null,
+            'today_hidden_by' => $hidden ? $by->id : null,
+        ])->save();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function todayHiddenBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'today_hidden_by');
     }
 
     /**

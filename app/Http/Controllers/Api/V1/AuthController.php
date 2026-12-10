@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
@@ -47,6 +48,22 @@ class AuthController extends Controller
         }
 
         return $this->tokenResponse($user, $request->string('device_name')->toString());
+    }
+
+    /**
+     * Emails a link to the website's reset-password page. The answer is the
+     * same whether or not the address has an account, so it cannot be used
+     * to find out who uses Kippan.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $request->validate(['email' => ['required', 'string', 'email']]);
+
+        Password::sendResetLink(['email' => $request->string('email')->trim()->toString()]);
+
+        return response()->json([
+            'message' => __('If that address has a Kippan account, we have emailed a link to reset the password.'),
+        ]);
     }
 
     /**

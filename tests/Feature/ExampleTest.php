@@ -28,4 +28,10 @@ class ExampleTest extends TestCase
             ->assertSee('Open Kippan')
             ->assertSee(route('today'));
     }
+
+    public function test_the_privacy_policy_is_public_and_linked_from_the_home_page(): void
+    {
+        $this->get(route('privacy'))->assertOk()->assertSee('Privacy policy')->assertSee('Anthropic');
+        $this->get('/')->assertSee(route('privacy'));
+    }
 }
