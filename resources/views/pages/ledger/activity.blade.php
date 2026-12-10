@@ -53,6 +53,13 @@ new #[Title('Activity')] class extends Component {
     #[Url(as: 'tag', except: '')]
     public string $tag = '';
 
+    /** Amount range in the currency, e.g. "20" or "49.99"; the size of the amount, in or out. */
+    #[Url(as: 'min', except: '')]
+    public string $minAmount = '';
+
+    #[Url(as: 'max', except: '')]
+    public string $maxAmount = '';
+
     public int $limit = self::PAGE;
 
     /** Whether the checkboxes for changing several entries at once are showing. */
@@ -86,7 +93,7 @@ new #[Title('Activity')] class extends Component {
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['query', 'filter', 'accountId', 'categoryId', 'tag'], true)) {
+        if (in_array($property, ['query', 'filter', 'accountId', 'categoryId', 'tag', 'minAmount', 'maxAmount'], true)) {
             // A changed filter could hide ticked entries; acting on what can't be seen is a trap.
             $this->limit = self::PAGE;
             $this->clearSelection();
@@ -288,7 +295,7 @@ new #[Title('Activity')] class extends Component {
 
     public function clearNarrowing(): void
     {
-        $this->reset('query', 'filter', 'accountId', 'categoryId', 'tag', 'limit');
+        $this->reset('query', 'filter', 'accountId', 'categoryId', 'tag', 'minAmount', 'maxAmount', 'limit');
     }
 
     public function showMore(): void
@@ -296,9 +303,18 @@ new #[Title('Activity')] class extends Component {
         $this->limit += self::PAGE;
     }
 
+    /** "1,250.50" or "$20" as cents; null for blank or not a number. */
+    public static function cents(string $amount): ?int
+    {
+        $clean = str_replace([',', ' ', '$', '€', '£', '¥', '₩'], '', trim($amount));
+
+        return is_numeric($clean) && (float) $clean >= 0 ? (int) round((float) $clean * 100) : null;
+    }
+
     public function hasNarrowing(): bool
     {
-        return $this->query !== '' || $this->filter !== 'all' || $this->accountId !== '' || $this->categoryId !== '' || $this->tag !== '';
+        return $this->query !== '' || $this->filter !== 'all' || $this->accountId !== '' || $this->categoryId !== '' || $this->tag !== ''
+            || self::cents($this->minAmount) !== null || self::cents($this->maxAmount) !== null;
     }
 
     /**
@@ -386,7 +402,10 @@ new #[Title('Activity')] class extends Component {
         $q = mb_strtolower(trim($this->query));
         $tags = $q === '' && $this->tag === '' ? [] : $this->tagsByEntry;
 
-        return array_values(array_filter($ledger->txns(), function (Txn $t) use ($ledger, $q, $tags) {
+        $min = self::cents($this->minAmount);
+        $max = self::cents($this->maxAmount);
+
+        return array_values(array_filter($ledger->txns(), function (Txn $t) use ($ledger, $q, $tags, $min, $max) {
             $kindMatches = match ($this->filter) {
                 'out' => $t->kind === TransactionKind::Expense,
                 'in' => $t->kind === TransactionKind::Income,
@@ -398,7 +417,9 @@ new #[Title('Activity')] class extends Component {
                 || ($this->accountId !== '' && $t->accountId !== $this->accountId)
                 || ($this->categoryId === self::UNCATEGORIZED && ($t->categoryId !== null || $t->transferId !== null))
                 || ($this->categoryId !== '' && $this->categoryId !== self::UNCATEGORIZED && $t->categoryId !== $this->categoryId)
-                || ($this->tag !== '' && ! in_array($this->tag, $tags[$t->id] ?? [], true))) {
+                || ($this->tag !== '' && ! in_array($this->tag, $tags[$t->id] ?? [], true))
+                || ($min !== null && abs($t->amountCents) < $min)
+                || ($max !== null && abs($t->amountCents) > $max)) {
                 return false;
             }
 
@@ -445,7 +466,7 @@ new #[Title('Activity')] class extends Component {
     $allShownTicked = $shown !== [] && array_diff(array_map(fn ($t) => $t->id, $shown), $selected) === [];
 @endphp
 
-<div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
     <div class="flex items-end justify-between gap-4">
         <div>
             <flux:heading size="xl" level="1">{{ __('Activity') }}</flux:heading>
@@ -464,57 +485,60 @@ new #[Title('Activity')] class extends Component {
         </div>
     </div>
 
-    <div class="flex flex-wrap items-end gap-3">
-        <flux:radio.group wire:model.live="filter" variant="segmented" data-test="activity-filter">
-            <flux:radio value="all" :label="__('All')" />
-            <flux:radio value="out" :label="__('Out')" />
-            <flux:radio value="in" :label="__('In')" />
-            <flux:radio value="transfers" :label="__('Transfers')" />
-        </flux:radio.group>
+    <div class="flex items-start gap-8">
+        {{-- Filters, down the left like the Settings pages. --}}
+        <aside class="sticky top-4 w-64 shrink-0 space-y-5" data-test="activity-filters">
+            <flux:input wire:model.live.debounce.300ms="query" size="sm" icon="magnifying-glass" :placeholder="__('Search')" :aria-label="__('Search notes, categories, accounts, tags')" clearable data-test="activity-search" />
 
-        <div class="w-44">
-            <flux:select wire:model.live="accountId" size="sm" data-test="activity-account">
+            <flux:radio.group wire:model.live="filter" variant="segmented" size="sm" :label="__('Type')" data-test="activity-filter">
+                <flux:radio value="all" :label="__('All')" />
+                <flux:radio value="out" :label="__('Out')" />
+                <flux:radio value="in" :label="__('In')" />
+                <flux:radio value="transfers" :label="__('Transfers')" />
+            </flux:radio.group>
+
+            <flux:select wire:model.live="accountId" size="sm" :label="__('Account')" data-test="activity-account">
                 <flux:select.option value="">{{ __('Every account') }}</flux:select.option>
                 @foreach ($ledger->accounts() as $account)
                     <flux:select.option :value="$account->id">{{ $account->name }}</flux:select.option>
                 @endforeach
             </flux:select>
-        </div>
 
-        <div class="w-44">
-            <flux:select wire:model.live="categoryId" size="sm" data-test="activity-category">
+            <flux:select wire:model.live="categoryId" size="sm" :label="__('Category')" data-test="activity-category">
                 <flux:select.option value="">{{ __('Every category') }}</flux:select.option>
                 <flux:select.option value="none">{{ __('Uncategorized') }}</flux:select.option>
                 @foreach ($ledger->categories() as $category)
                     <flux:select.option :value="$category->id">{{ $category->name }}{{ $category->hidden ? ' · '.__('hidden') : '' }}</flux:select.option>
                 @endforeach
             </flux:select>
-        </div>
 
-        @php
-            $tagNames = auth()->user()->organization()->tags()->orderBy('name')->pluck('name');
-        @endphp
-        @if ($tagNames->isNotEmpty() || $tag !== '')
-            <div class="w-40">
-                <flux:select wire:model.live="tag" size="sm" data-test="activity-tag">
+            @php
+                $tagNames = auth()->user()->organization()->tags()->orderBy('name')->pluck('name');
+            @endphp
+            @if ($tagNames->isNotEmpty() || $tag !== '')
+                <flux:select wire:model.live="tag" size="sm" :label="__('Tag')" data-test="activity-tag">
                     <flux:select.option value="">{{ __('Any tag') }}</flux:select.option>
                     @foreach ($tagNames as $tagName)
                         <flux:select.option :value="$tagName">#{{ $tagName }}</flux:select.option>
                     @endforeach
                 </flux:select>
-            </div>
-        @endif
+            @endif
 
-        <div class="min-w-48 flex-1">
-            <flux:input wire:model.live.debounce.300ms="query" size="sm" icon="magnifying-glass" :placeholder="__('Search notes, categories, accounts, tags')" clearable data-test="activity-search" />
-        </div>
+            <flux:field data-test="activity-amount">
+                <flux:label>{{ __('Amount') }}</flux:label>
+                <div class="flex items-center gap-2">
+                    <flux:input wire:model.live.debounce.400ms="minAmount" size="sm" inputmode="decimal" :placeholder="__('Min :s', ['s' => $symbol])" :aria-label="__('Smallest amount')" data-test="activity-min" />
+                    <span class="text-zinc-400">–</span>
+                    <flux:input wire:model.live.debounce.400ms="maxAmount" size="sm" inputmode="decimal" :placeholder="__('Max :s', ['s' => $symbol])" :aria-label="__('Largest amount')" data-test="activity-max" />
+                </div>
+            </flux:field>
 
-        @if ($this->hasNarrowing())
-            <flux:button size="sm" variant="ghost" wire:click="clearNarrowing" data-test="activity-clear">{{ __('Clear') }}</flux:button>
-        @endif
+            @if ($this->hasNarrowing())
+                <flux:button size="sm" variant="ghost" icon="x-mark" class="w-full" wire:click="clearNarrowing" data-test="activity-clear">{{ __('Clear filters') }}</flux:button>
+            @endif
+        </aside>
 
-    </div>
-
+        <div class="flex min-w-0 flex-1 flex-col gap-6">
     @if ($selecting && $shown !== [])
         <div @class([
             'sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg px-3 py-2',
@@ -632,4 +656,6 @@ new #[Title('Activity')] class extends Component {
 
     {{-- Keyed so a refresh of the page never redraws the open dialog. --}}
     <livewire:ledger.entry-form wire:key="entry-form" />
+        </div>
+    </div>
 </div>

@@ -1141,17 +1141,17 @@ new class extends Component {
                     </section>
                 @endif
 
-                <div class="flex items-center gap-2">
-                    <flux:button variant="ghost" icon="trash" wire:click="delete" wire:confirm="{{ __('Delete this entry?') }}" data-test="entry-delete">
-                        {{ __('Delete') }}
-                    </flux:button>
+                <div class="flex items-center gap-1">
+                    <flux:tooltip :content="__('Edit')">
+                        <flux:button variant="subtle" icon="pencil-square" wire:click="edit" :aria-label="__('Edit')" data-test="entry-edit" />
+                    </flux:tooltip>
+                    <flux:tooltip :content="__('Delete')">
+                        <flux:button variant="subtle" icon="trash" wire:click="delete" wire:confirm="{{ __('Delete this entry?') }}" :aria-label="__('Delete')" data-test="entry-delete" />
+                    </flux:tooltip>
                     <flux:spacer />
                     <flux:modal.close>
                         <flux:button variant="ghost">{{ __('Close') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button variant="primary" icon="pencil-square" wire:click="edit" data-test="entry-edit">
-                        {{ __('Edit') }}
-                    </flux:button>
                 </div>
             @else
                 <flux:radio.group wire:model.live="kind" variant="segmented" data-test="entry-kind">
