@@ -53,7 +53,6 @@
                         <li><strong>Amazon Web Services (S3)</strong> stores attached files and imported CSV files.</li>
                         <li><strong>Mailgun</strong> sends email.</li>
                         <li><strong>Google Firebase Cloud Messaging</strong> delivers push notifications to your phones.</li>
-                        <li><strong>Anthropic</strong> reads card benefit text, only when you paste it into Read benefits, to pick out the perks. Only that text is sent, never your ledger.</li>
                     </ul>
                 </section>
 

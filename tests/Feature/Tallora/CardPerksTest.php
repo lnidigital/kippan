@@ -5,10 +5,7 @@ namespace Tests\Feature\Tallora;
 use App\Models\CardPerk;
 use App\Models\User;
 use App\Notifications\MentionedOnPerk;
-use App\Tallora\Perks\BenefitsPage;
-use App\Tallora\Perks\BenefitsReader;
 use App\Tallora\Perks\CreditTracker;
-use App\Tallora\Perks\PerksReadFailed;
 use App\Tallora\Today;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -169,102 +166,5 @@ class CardPerksTest extends TestCase
         $other = CardPerk::create(['organization_id' => User::factory()->create()->organization()->id, 'account_client_id' => 'x', 'kind' => 'fee', 'name' => 'Secret', 'amount_cents' => 1]);
         Livewire::test('pages::ledger.perks')->call('show', $other->id)->assertDontSee('Secret');
         Livewire::withQueryParams(['perk' => $uber->id])->test('pages::ledger.perks')->assertSet('perkId', $uber->id)->assertSee('I used this one already');
-    }
-
-    public function test_read_benefits_shows_drafts_and_saves_only_the_ticked_ones(): void
-    {
-        config(['services.anthropic.key' => 'test-key']);
-        $this->app->instance(BenefitsReader::class, new class extends BenefitsReader
-        {
-            public ?string $seen = null;
-
-            protected function ask(string $system, string $user): array
-            {
-                $this->seen = $user;
-
-                return ['card' => 'Platinum Card', 'perks' => [
-                    ['kind' => 'credit', 'name' => 'Uber Cash', 'rate_percent' => null, 'category' => null, 'amount' => 15, 'cadence' => 'monthly', 'merchant' => 'Uber', 'month' => null, 'notes' => null],
-                    ['kind' => 'reward', 'name' => '5X on flights', 'rate_percent' => 5, 'category' => 'travel', 'amount' => null, 'cadence' => null, 'merchant' => null, 'month' => null, 'notes' => 'points'],
-                    ['kind' => 'fee', 'name' => 'Annual fee', 'rate_percent' => null, 'category' => null, 'amount' => 695, 'cadence' => null, 'merchant' => null, 'month' => null, 'notes' => null],
-                    ['kind' => 'credit', 'name' => 'No amount', 'rate_percent' => null, 'category' => null, 'amount' => null, 'cadence' => 'monthly', 'merchant' => null, 'month' => null, 'notes' => null],
-                    ['kind' => 'lounge', 'name' => 'Centurion', 'rate_percent' => null, 'category' => null, 'amount' => null, 'cadence' => null, 'merchant' => null, 'month' => null, 'notes' => null],
-                ]];
-            }
-        });
-
-        Livewire::test('pages::settings.perks')
-            ->call('startReading', 'acc-amex')
-            ->set('pasted', str_repeat('The Platinum Card benefits. ', 5))
-            ->call('readText')
-            ->assertSet('readError', null)
-            ->assertSet('readCard', 'Platinum Card')
-            ->assertCount('drafts', 3)          // incomplete and unknown kinds dropped
-            ->assertSet('picked', [0, 1, 2])
-            ->assertSee('5% · Travel')          // category matched case-insensitively
-            ->set('picked', [0, 1])             // leave the fee out
-            ->call('saveDrafts');
-
-        $this->assertSame(['5X on flights', 'Uber Cash'], CardPerk::orderBy('name')->pluck('name')->all());
-        $this->assertSame('cat-travel', CardPerk::where('kind', 'reward')->value('category_client_id'));
-        $this->assertSame(1500, CardPerk::where('kind', 'credit')->value('amount_cents'));
-    }
-
-    public function test_reading_explains_what_went_wrong(): void
-    {
-        config(['services.anthropic.key' => '']);
-
-        Livewire::test('pages::settings.perks')
-            ->call('startReading', 'acc-amex')
-            ->assertSeeHtml('data-test="read-unavailable"')
-            ->set('pasted', str_repeat('Benefits text. ', 10))
-            ->call('readText')
-            ->assertSet('drafts', [])
-            ->assertSee('not set up on this server');
-    }
-
-    public function test_links_only_reach_public_web_pages(): void
-    {
-        foreach (['http://127.0.0.1/', 'http://localhost/', 'http://10.0.0.5/', 'http://169.254.169.254/latest/meta-data', 'ftp://example.com/', 'https://user:pw@example.com/', 'https://example.com:8080/'] as $url) {
-            try {
-                BenefitsPage::checkedTarget($url);
-                $this->fail("{$url} was allowed");
-            } catch (PerksReadFailed) {
-                $this->addToAssertionCount(1);
-            }
-        }
-    }
-
-    public function test_a_sign_in_page_or_an_empty_one_asks_for_pasted_text(): void
-    {
-        $page = new class extends BenefitsPage
-        {
-            public string $html = '';
-
-            protected function fetch(string $url): string
-            {
-                return $this->html;
-            }
-        };
-
-        $page->html = '<html><body><h1>Log in to your account</h1><form><input type="password"></form></body></html>';
-        try {
-            $page->text('https://example.com/benefits');
-            $this->fail('sign-in page accepted');
-        } catch (PerksReadFailed $e) {
-            $this->assertStringContainsString('sign in', $e->getMessage());
-        }
-
-        $page->html = '<html><body><div id="root"></div><script>render()</script></body></html>';
-        try {
-            $page->text('https://example.com/benefits');
-            $this->fail('empty page accepted');
-        } catch (PerksReadFailed $e) {
-            $this->assertStringContainsString('scripts', $e->getMessage());
-        }
-
-        $page->html = '<html><body><script>x()</script><h2>Uber Cash</h2><p>'.str_repeat('Up to $15 in Uber Cash each month. ', 20).'</p></body></html>';
-        $text = $page->text('https://example.com/benefits');
-        $this->assertStringContainsString('Uber Cash', $text);
-        $this->assertStringNotContainsString('x()', $text);
     }
 }

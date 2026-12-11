@@ -4,10 +4,7 @@ use App\Enums\AccountKind;
 use App\Livewire\LedgerComponent;
 use App\Models\CardPerk;
 use App\Tallora\Format;
-use App\Tallora\Perks\BenefitsPage;
-use App\Tallora\Perks\BenefitsReader;
 use App\Tallora\Perks\CreditTracker;
-use App\Tallora\Perks\PerksReadFailed;
 use App\Tallora\Perks\PerkText;
 use Flux\Flux;
 use Illuminate\Support\Collection;
@@ -18,8 +15,7 @@ use Livewire\Attributes\Title;
  * Card perks: each credit card's reward rates, statement credits and fee,
  * and how much of each credit is used this period.
  *
- * Perks are entered by hand, or read from the card's benefits (pasted text
- * or a link) and checked by the user before anything is saved.
+ * Perks are entered by hand.
  */
 new #[Title('Card perks')] class extends LedgerComponent {
     /** Sees hidden categories: a credit is used by any spending on the card, hidden or not. */
@@ -38,18 +34,6 @@ new #[Title('Card perks')] class extends LedgerComponent {
     public string $month = '';
     public string $notes = '';
 
-    // Reading benefits
-    public string $readAccount = '';
-    public string $url = '';
-    public string $pasted = '';
-    public ?string $readError = null;
-    public ?string $readCard = null;
-    /** @var list<array<string, mixed>> */
-    public array $drafts = [];
-    /** @var list<int> */
-    public array $picked = [];
-
-    /** @return Collection<int, CardPerk> */
     #[Computed]
     public function perks(): Collection
     {
@@ -173,125 +157,11 @@ new #[Title('Card perks')] class extends LedgerComponent {
         return $this->user()->organization()->cardPerks()->findOrFail($id);
     }
 
-    // ── Reading benefits ─────────────────────────────────────────────────────
-
-    public function startReading(string $account): void
-    {
-        $this->reset('url', 'pasted', 'readError', 'readCard', 'drafts', 'picked');
-        $this->readAccount = $account;
-
-        Flux::modal('read-benefits')->show();
-    }
-
-    public function readLink(BenefitsPage $page, BenefitsReader $reader): void
-    {
-        $this->readError = null;
-
-        try {
-            $this->pasted = '';
-            $this->present($reader->read($page->text(trim($this->url)), $this->categoryNames()));
-        } catch (PerksReadFailed $e) {
-            $this->readError = $e->getMessage();
-        }
-    }
-
-    public function readText(BenefitsReader $reader): void
-    {
-        $this->readError = null;
-
-        try {
-            $this->present($reader->read($this->pasted, $this->categoryNames()));
-        } catch (PerksReadFailed $e) {
-            $this->readError = $e->getMessage();
-        }
-    }
-
-    /**
-     * @param  array{card: string|null, perks: list<array<string, mixed>>}  $result
-     */
-    private function present(array $result): void
-    {
-        if ($result['perks'] === []) {
-            $this->readError = __('Kippan found no rewards, credits or fee in that text. Check it is the card\'s benefits page, or add perks by hand.');
-
-            return;
-        }
-
-        $this->readCard = $result['card'];
-        $this->drafts = $result['perks'];
-        $this->picked = array_keys($result['perks']);
-    }
-
-    public function backToReading(): void
-    {
-        $this->reset('drafts', 'picked', 'readCard', 'readError');
-    }
-
-    public function saveDrafts(): void
-    {
-        if ($this->ledger->account($this->readAccount) === null) {
-            return;
-        }
-
-        $byName = [];
-
-        foreach ($this->ledger->categories() as $c) {
-            $byName[mb_strtolower($c->name)] = $c->id;
-        }
-
-        $organization = $this->user()->organization();
-        $saved = 0;
-
-        foreach ($this->drafts as $i => $d) {
-            if (! in_array($i, $this->picked, true)) {
-                continue;
-            }
-
-            $organization->cardPerks()->create([
-                'account_client_id' => $this->readAccount,
-                'kind' => $d['kind'],
-                'name' => $d['name'],
-                'rate_bp' => $d['rate_bp'],
-                'category_client_id' => $d['category'] !== null ? ($byName[mb_strtolower($d['category'])] ?? null) : null,
-                'amount_cents' => $d['amount_cents'],
-                'cadence' => $d['cadence'],
-                'merchant' => $d['merchant'],
-                'month' => $d['month'],
-                'notes' => $d['notes'],
-            ]);
-            $saved++;
-        }
-
-        unset($this->perks, $this->credits);
-        Flux::modal('read-benefits')->close();
-        Flux::toast(variant: 'success', text: trans_choice('{1} Added 1 perk.|[2,*] Added :count perks.', $saved, ['count' => $saved]));
-        $this->reset('url', 'pasted', 'readError', 'readCard', 'drafts', 'picked');
-    }
-
-    /** @return list<string> */
-    private function categoryNames(): array
-    {
-        return array_map(fn ($c) => $c->name, $this->ledger->categories());
-    }
-
     // ── Showing a perk ───────────────────────────────────────────────────────
 
     public function describe(CardPerk $perk): string
     {
         return PerkText::describe($perk, $this->ledger, $this->symbol());
-    }
-
-    /** @param  array<string, mixed>  $d */
-    public function describeDraft(array $d): string
-    {
-        $symbol = $this->symbol();
-
-        return match ($d['kind']) {
-            'reward' => PerkText::percent((int) $d['rate_bp']).' · '.($d['category'] ?? ($d['everything_else'] ? __('everything else') : __('no matching category: pick one after saving'))),
-            'credit' => Format::money((int) $d['amount_cents'], $symbol).' '.PerkText::per((string) $d['cadence']).($d['merchant'] ? ' · '.__('at :m', ['m' => $d['merchant']]) : ($d['category'] ? ' · '.$d['category'] : '')),
-            'fee' => Format::money((int) $d['amount_cents'], $symbol).' '.__('a year'),
-            default => '',
-        };
     }
 }; ?>
 
@@ -302,7 +172,6 @@ new #[Title('Card perks')] class extends LedgerComponent {
     $byCard = $this->perks->groupBy('account_client_id');
     $credits = $this->credits;
     $kindLabel = ['reward' => __('Rewards'), 'credit' => __('Credits'), 'fee' => __('Annual fee')];
-    $canRead = BenefitsReader::configured();
 @endphp
 
 <section class="w-full">
@@ -360,13 +229,12 @@ new #[Title('Card perks')] class extends LedgerComponent {
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <flux:heading size="lg" class="flex items-center gap-2"><flux:icon.credit-card class="size-5 text-zinc-400" /> {{ $card->name }}</flux:heading>
                         <div class="flex gap-2">
-                            <flux:button size="sm" icon="sparkles" wire:click="startReading(@js($card->id))" data-test="perks-read">{{ __('Read benefits') }}</flux:button>
                             <flux:button size="sm" icon="plus" variant="ghost" wire:click="create(@js($card->id))" data-test="perks-add">{{ __('Add perk') }}</flux:button>
                         </div>
                     </div>
                     @if ($perks->isEmpty())
                         <flux:card>
-                            <flux:text>{{ __('No perks yet. Read them from the card\'s benefits page, or add them one by one.') }}</flux:text>
+                            <flux:text>{{ __('No perks yet. Add this card\'s reward rates, statement credits and annual fee one by one.') }}</flux:text>
                         </flux:card>
                     @else
                         <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
@@ -454,79 +322,6 @@ new #[Title('Card perks')] class extends LedgerComponent {
                     <flux:button type="submit" variant="primary" data-test="perk-save">{{ $perkId ? __('Save') : __('Add perk') }}</flux:button>
                 </div>
             </form>
-        </flux:modal>
-
-        {{-- Read the benefits page --}}
-        <flux:modal name="read-benefits" class="w-full max-w-2xl" data-test="read-modal">
-            <div class="space-y-5">
-                <div>
-                    <flux:heading size="lg">{{ __('Read benefits') }}</flux:heading>
-                    <flux:text class="mt-1">{{ __('For :card. Kippan picks out reward rates, statement credits and the annual fee; you check them before anything is saved.', ['card' => $ledger->account($readAccount)?->name ?? '']) }}</flux:text>
-                </div>
-
-                @if (! $canRead)
-                    <flux:callout icon="information-circle" color="amber" data-test="read-unavailable">
-                        <flux:callout.text>{{ __('Reading benefits is not set up on this server: it needs ANTHROPIC_API_KEY. You can still add perks by hand.') }}</flux:callout.text>
-                    </flux:callout>
-                @endif
-
-                @if ($drafts === [])
-                    <div class="space-y-2">
-                        <flux:input wire:model="url" type="url" :label="__('Link to the benefits page')" placeholder="https://" data-test="read-url" />
-                        <flux:text size="sm">{{ __('Public pages only: a page behind your bank\'s sign-in will not work. If a link fails, paste the text instead.') }}</flux:text>
-                        <flux:button size="sm" wire:click="readLink" :disabled="! $canRead" data-test="read-link">
-                            <span wire:loading.remove wire:target="readLink">{{ __('Read page') }}</span>
-                            <span wire:loading wire:target="readLink">{{ __('Reading…') }}</span>
-                        </flux:button>
-                    </div>
-
-                    <flux:separator :text="__('or')" />
-
-                    <div class="space-y-2">
-                        <flux:textarea wire:model="pasted" rows="8" :label="__('Paste the benefits text')" :placeholder="__('Open the card\'s benefits page while signed in, select all (Cmd/Ctrl + A), copy, and paste here.')" data-test="read-text" />
-                        <flux:button size="sm" variant="primary" wire:click="readText" :disabled="! $canRead" data-test="read-paste">
-                            <span wire:loading.remove wire:target="readText">{{ __('Read text') }}</span>
-                            <span wire:loading wire:target="readText">{{ __('Reading…') }}</span>
-                        </flux:button>
-                    </div>
-
-                    @if ($readError)
-                        <flux:callout icon="exclamation-triangle" color="red" data-test="read-error">
-                            <flux:callout.text>{{ $readError }}</flux:callout.text>
-                        </flux:callout>
-                    @endif
-                @else
-                    <div data-test="read-review">
-                        <flux:heading size="sm">{{ $readCard ? __('Found on :card', ['card' => $readCard]) : __('Found') }}</flux:heading>
-                        <flux:text size="sm" class="mb-2">{{ __('Untick anything you do not want. You can edit each perk after saving.') }}</flux:text>
-                        <div class="divide-y divide-zinc-100 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
-                            @foreach ($drafts as $i => $d)
-                                <label class="flex cursor-pointer items-start gap-3 px-3 py-2.5" wire:key="draft-{{ $i }}">
-                                    <flux:checkbox wire:model.live="picked" :value="$i" class="mt-0.5" data-test="draft-check" />
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-medium">{{ $d['name'] }}</span>
-                                            <flux:badge size="sm" :color="match ($d['kind']) { 'credit' => 'indigo', 'reward' => 'emerald', default => 'zinc' }">{{ $kindLabel[$d['kind']] }}</flux:badge>
-                                        </div>
-                                        <flux:text size="sm">{{ $this->describeDraft($d) }}</flux:text>
-                                        @if ($d['notes'])
-                                            <flux:text size="sm" class="text-zinc-400">{{ $d['notes'] }}</flux:text>
-                                        @endif
-                                    </div>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <flux:button variant="ghost" wire:click="backToReading">{{ __('Back') }}</flux:button>
-                        <flux:spacer />
-                        <flux:button variant="primary" wire:click="saveDrafts" :disabled="$picked === []" data-test="read-save">
-                            {{ trans_choice('{0} Add none|{1} Add 1 perk|[2,*] Add :count perks', count($picked), ['count' => count($picked)]) }}
-                        </flux:button>
-                    </div>
-                @endif
-            </div>
         </flux:modal>
     </x-pages::settings.layout>
 </section>
