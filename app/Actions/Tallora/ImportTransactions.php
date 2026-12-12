@@ -2,6 +2,7 @@
 
 namespace App\Actions\Tallora;
 
+use App\Models\Transaction;
 use App\Models\User;
 use App\Tallora\Import\Layout;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class ImportTransactions
 {
     /**
-     * @param  list<array{key: string, date: string, description: string, cents: int, kind: string, categoryId: ?string}>  $rows
+     * @param  list<array{key: string, date: string, description: string, cents: int, kind: string, categoryId: ?string, details?: array<string, mixed>}>  $rows
      * @return int How many entries were written.
      */
     public function handle(User $user, string $accountId, array $rows, string $signature, Layout $layout): int
@@ -29,6 +30,7 @@ class ImportTransactions
         $income = $user->categories()->pluck('is_income', 'client_id')->map(fn ($v) => (bool) $v)->all();
 
         $inputs = [];
+        $details = [];
 
         foreach ($keep as $row) {
             $input = [
@@ -55,13 +57,24 @@ class ImportTransactions
             }
 
             $inputs[$row['key']] = $validator->validated();
+            $details[$row['key']] = array_intersect_key($row['details'] ?? [], array_flip(Transaction::BANK_FIELDS));
         }
 
-        DB::transaction(function () use ($user, $inputs, $signature, $layout) {
+        DB::transaction(function () use ($user, $inputs, $details, $signature, $layout) {
             $upsert = new UpsertTransaction;
+            $rules = ApplyRules::for($user->organization());
 
             foreach ($inputs as $key => $input) {
-                $upsert->handle($user, $key, $input);
+                $transaction = $upsert->handle($user, $key, $input);
+
+                if (($details[$key] ?? []) !== []) {
+                    $transaction->fill($details[$key])->save();
+                }
+
+                // The category was settled in the review; rules add their tags.
+                if (! $rules->isEmpty()) {
+                    $rules->apply($transaction, categorize: false);
+                }
             }
 
             // Brought back on purpose: no longer a deletion to remember.

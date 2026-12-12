@@ -55,11 +55,15 @@ final class Review
 
     /**
      * @param  list<string>  $deletedKeys  Import keys of entries the user deleted.
+     * @param  list<string>  $references  The bank's references already on this account's entries.
+     * @param  (\Closure(string, int): ?string)|null  $rule  The category client id a rule gives a description and signed amount.
      */
     public function __construct(
         private readonly Ledger $ledger,
         private readonly string $accountId,
         private readonly array $deletedKeys = [],
+        private readonly array $references = [],
+        private readonly ?\Closure $rule = null,
     ) {
         foreach ($ledger->txns() as $t) {
             $key = self::merchantKey($t->note);
@@ -83,7 +87,7 @@ final class Review
 
     /**
      * @param  bool  $useHistory  give a row the category already used for the same item
-     * @return list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, kind: string, categoryId: ?string, learnedId: ?string, status: string, reason: string}>
+     * @return list<array{line: int, key: string, date: string, description: string, cents: int, bankCategory: ?string, details: array<string, mixed>, kind: string, categoryId: ?string, learnedId: ?string, byRule: ?string, status: string, reason: string}>
      */
     public function rows(CsvFile $file, Layout $layout, bool $useHistory = true): array
     {
@@ -99,6 +103,7 @@ final class Review
         ));
         $claimed = [];
         $deleted = array_flip($this->deletedKeys);
+        $references = array_flip($this->references);
         $seen = [];
         $out = [];
 
@@ -107,7 +112,7 @@ final class Review
             $read = $layout->read($row);
 
             if (is_string($read)) {
-                $out[] = ['line' => $line, 'key' => '', 'date' => '', 'description' => implode(', ', array_filter($row)), 'cents' => 0, 'bankCategory' => null, 'kind' => 'skip', 'categoryId' => null, 'learnedId' => null, 'status' => 'error', 'reason' => $read];
+                $out[] = ['line' => $line, 'key' => '', 'date' => '', 'description' => implode(', ', array_filter($row)), 'cents' => 0, 'bankCategory' => null, 'details' => [], 'kind' => 'skip', 'categoryId' => null, 'learnedId' => null, 'byRule' => null, 'status' => 'error', 'reason' => $read];
 
                 continue;
             }
@@ -121,8 +126,13 @@ final class Review
             $status = 'new';
             $reason = '';
 
+            $reference = $read['details']['bank_reference'] ?? null;
+
             if (isset($existing[$key])) {
                 [$kind, $status, $reason] = ['skip', 'imported', __('Imported before.')];
+            } elseif ($reference !== null && isset($references[$reference])) {
+                // The bank's own id is the surest sign: same reference, same charge.
+                [$kind, $status, $reason] = ['skip', 'imported', __('Imported before (the bank’s reference :ref is already on this account).', ['ref' => $reference])];
             } elseif (isset($deleted[$key])) {
                 [$kind, $status, $reason] = ['skip', 'deleted', __('Imported before and then deleted. Choose a kind to bring it back.')];
             } elseif ($match = $this->handMadeMatch($handMade, $claimed, $read)) {
@@ -146,6 +156,7 @@ final class Review
 
             $direction = $read['cents'] < 0 ? 'expense' : 'income';
             $learned = $this->learned($read['description'], $direction);
+            $byRule = $this->rule === null ? null : ($this->rule)($read['description'], $read['cents']);
 
             $out[] = [
                 'line' => $line,
@@ -154,9 +165,12 @@ final class Review
                 'description' => $read['description'],
                 'cents' => $read['cents'],
                 'bankCategory' => $read['bankCategory'],
+                'details' => $read['details'],
                 'kind' => $kind,
-                'categoryId' => $useHistory && $learned !== null ? $learned : $this->fromBank($read['bankCategory'], $direction),
+                // A rule someone wrote beats what was picked before, which beats the bank's guess.
+                'categoryId' => $byRule ?? ($useHistory && $learned !== null ? $learned : $this->fromBank($read['bankCategory'], $direction)),
                 'learnedId' => $learned,
+                'byRule' => $byRule,
                 'status' => $status,
                 'reason' => $reason,
             ];
@@ -171,7 +185,9 @@ final class Review
      */
     public function suggest(string $description, ?string $bankCategory, string $kind, bool $useHistory = true): ?string
     {
-        return ($useHistory ? $this->learned($description, $kind) : null) ?? $this->fromBank($bankCategory, $kind);
+        $byRule = $this->rule === null ? null : ($this->rule)($description, $kind === 'income' ? 1 : -1);
+
+        return $byRule ?? ($useHistory ? $this->learned($description, $kind) : null) ?? $this->fromBank($bankCategory, $kind);
     }
 
     /**

@@ -151,6 +151,16 @@ class Organization extends Model
     }
 
     /**
+     * Categorizing and tagging rules, in the order they are checked.
+     *
+     * @return HasMany<EntryRule, $this>
+     */
+    public function entryRules(): HasMany
+    {
+        return $this->hasMany(EntryRule::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
      * @return HasMany<Tag, $this>
      */
     public function tags(): HasMany

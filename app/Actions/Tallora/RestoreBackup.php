@@ -94,6 +94,17 @@ class RestoreBackup
             'stores.transactions.items.*.note' => ['nullable', 'string', 'max:2000'],
             'stores.transactions.items.*.transferId' => ['nullable', 'string', 'max:64'],
             'stores.transactions.items.*.isSample' => ['sometimes', 'boolean'],
+            'stores.transactions.items.*.bank' => ['sometimes', 'nullable', 'array'],
+            'stores.transactions.items.*.bank.description' => ['nullable', 'string', 'max:2000'],
+            'stores.transactions.items.*.bank.reference' => ['nullable', 'string', 'max:191'],
+            'stores.transactions.items.*.bank.postedOn' => ['nullable', 'date_format:Y-m-d'],
+            'stores.transactions.items.*.bank.checkNumber' => ['nullable', 'string', 'max:32'],
+            'stores.transactions.items.*.bank.category' => ['nullable', 'string', 'max:120'],
+            'stores.transactions.items.*.bank.type' => ['nullable', 'string', 'max:60'],
+            'stores.transactions.items.*.bank.foreignAmount' => ['nullable', 'numeric'],
+            'stores.transactions.items.*.bank.foreignCurrency' => ['nullable', 'string', 'max:10'],
+            'stores.transactions.items.*.bank.balanceCents' => ['nullable', 'integer'],
+            'stores.transactions.items.*.bank.location' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -198,6 +209,16 @@ class RestoreBackup
                 'note' => $item['note'] ?? null,
                 'transfer_id' => $item['transferId'] ?? null,
                 'is_sample' => $item['isSample'] ?? false,
+                'bank_description' => $item['bank']['description'] ?? null,
+                'bank_reference' => $item['bank']['reference'] ?? null,
+                'posted_on' => $item['bank']['postedOn'] ?? null,
+                'check_number' => $item['bank']['checkNumber'] ?? null,
+                'bank_category' => $item['bank']['category'] ?? null,
+                'payment_type' => $item['bank']['type'] ?? null,
+                'foreign_amount' => $item['bank']['foreignAmount'] ?? null,
+                'foreign_currency' => $item['bank']['foreignCurrency'] ?? null,
+                'balance_cents' => $item['bank']['balanceCents'] ?? null,
+                'location' => $item['bank']['location'] ?? null,
             ]), $stores['transactions']['items']));
 
             return [

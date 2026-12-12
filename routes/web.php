@@ -32,6 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('settings/ledger', 'pages::settings.ledger')->name('ledger.settings');
     Route::livewire('settings/import', 'pages::settings.import')->name('ledger.import');
     Route::livewire('settings/perks', 'pages::settings.perks')->name('ledger.perks');
+    Route::livewire('settings/rules', 'pages::settings.rules')->name('ledger.rules');
     Route::livewire('settings/data', 'pages::settings.data')->name('ledger.data');
     Route::livewire('settings/organizations', 'pages::settings.organizations')->name('ledger.organizations');
     Route::get('entries/{organization}/{entry}', EntryLinkController::class)->whereNumber('organization')->name('entries.show');

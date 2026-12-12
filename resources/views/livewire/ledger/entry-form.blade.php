@@ -547,6 +547,17 @@ new class extends Component {
     }
 
     /**
+     * What the bank's CSV said about the entry, when it was imported.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function bankDetails(): array
+    {
+        return $this->transaction()?->bankDetails($this->user()->organization()->currency_symbol) ?? [];
+    }
+
+    /**
      * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\Tag>
      */
     #[Computed]
@@ -993,6 +1004,20 @@ new class extends Component {
                         </div>
                     </dl>
                 </div>
+
+                @if ($this->bankDetails !== [])
+                    <details class="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="entry-bank-details">
+                        <summary class="cursor-pointer select-none px-3 py-2 text-sm font-medium">{{ __('From the bank') }}</summary>
+                        <dl class="divide-y divide-zinc-100 px-3 pb-2 text-sm dark:divide-zinc-800">
+                            @foreach ($this->bankDetails as $label => $value)
+                                <div class="flex justify-between gap-4 py-1.5">
+                                    <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">{{ $label }}</dt>
+                                    <dd class="min-w-0 break-words text-right">{{ $value }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    </details>
+                @endif
 
                 <div class="space-y-2" data-test="entry-tags">
                     <flux:heading size="sm">{{ __('Tags') }}</flux:heading>

@@ -58,7 +58,40 @@ final class Layout
         public string $spending,
         public int $descriptionColumn,
         public ?int $categoryColumn,
+        // Optional details the bank gives, kept on the entry.
+        public ?int $postedColumn = null,
+        public ?int $referenceColumn = null,
+        public ?int $checkColumn = null,
+        public ?int $typeColumn = null,
+        public ?int $foreignAmountColumn = null,
+        public ?int $foreignCurrencyColumn = null,
+        public ?int $balanceColumn = null,
+        public ?int $locationColumn = null,
     ) {}
+
+    /** The optional detail columns, with how the column mapping names them. */
+    public const DETAIL_COLUMNS = [
+        'postedColumn' => 'Posted date',
+        'referenceColumn' => 'Reference / transaction ID',
+        'checkColumn' => 'Check number',
+        'typeColumn' => 'Type (card, transfer, Zelle…)',
+        'locationColumn' => 'Location',
+        'foreignAmountColumn' => 'Foreign amount',
+        'foreignCurrencyColumn' => 'Foreign currency',
+        'balanceColumn' => 'Balance after',
+    ];
+
+    /** Header names that usually hold each detail. */
+    private const DETAIL_NAMES = [
+        'postedColumn' => ['post date', 'posted date', 'posting date', 'settlement date'],
+        'referenceColumn' => ['reference number', 'reference', 'reference no', 'ref no', 'transaction id', 'transaction reference', 'confirmation number', 'fitid'],
+        'checkColumn' => ['check or slip', 'check number', 'check no', 'check', 'cheque number', 'cheque no'],
+        'typeColumn' => ['type', 'transaction type', 'payment type', 'payment method', 'method'],
+        'locationColumn' => ['address', 'location', 'merchant location', 'merchant address', 'city state', 'city'],
+        'foreignAmountColumn' => ['foreign amount', 'foreign spend amount', 'foreign transaction amount', 'original amount', 'local amount', 'amount in foreign currency'],
+        'foreignCurrencyColumn' => ['foreign currency', 'original currency', 'local currency', 'currency'],
+        'balanceColumn' => ['balance', 'running bal', 'running balance', 'available balance', 'ending balance'],
+    ];
 
     /**
      * @param  array<string, mixed>  $data
@@ -78,6 +111,14 @@ final class Layout
             spending: ($data['spending'] ?? 'negative') === 'positive' ? 'positive' : 'negative',
             descriptionColumn: $int('descriptionColumn') ?? 0,
             categoryColumn: $int('categoryColumn'),
+            postedColumn: $int('postedColumn'),
+            referenceColumn: $int('referenceColumn'),
+            checkColumn: $int('checkColumn'),
+            typeColumn: $int('typeColumn'),
+            foreignAmountColumn: $int('foreignAmountColumn'),
+            foreignCurrencyColumn: $int('foreignCurrencyColumn'),
+            balanceColumn: $int('balanceColumn'),
+            locationColumn: $int('locationColumn'),
         );
     }
 
@@ -97,6 +138,14 @@ final class Layout
             'spending' => $this->spending,
             'descriptionColumn' => $this->descriptionColumn,
             'categoryColumn' => $this->categoryColumn,
+            'postedColumn' => $this->postedColumn,
+            'referenceColumn' => $this->referenceColumn,
+            'checkColumn' => $this->checkColumn,
+            'typeColumn' => $this->typeColumn,
+            'foreignAmountColumn' => $this->foreignAmountColumn,
+            'foreignCurrencyColumn' => $this->foreignCurrencyColumn,
+            'balanceColumn' => $this->balanceColumn,
+            'locationColumn' => $this->locationColumn,
         ];
     }
 
@@ -142,6 +191,22 @@ final class Layout
 
         $layout->spending = $preset['spending'] ?? $layout->guessSpending($file);
 
+        // Details: a column already used for the date, amount, description or
+        // category is never also a detail.
+        $taken = array_filter([$layout->dateColumn, $layout->amountColumn, $layout->debitColumn, $layout->creditColumn, $layout->descriptionColumn, $layout->categoryColumn], fn ($c) => $c !== null);
+
+        foreach (self::DETAIL_NAMES as $property => $names) {
+            foreach ($names as $name) {
+                $at = $file->find([$name]);
+
+                if ($at !== null && ! in_array($at, $taken, true)) {
+                    $layout->{$property} = $at;
+                    $taken[] = $at;
+                    break;
+                }
+            }
+        }
+
         return $layout;
     }
 
@@ -150,7 +215,7 @@ final class Layout
      * saying why the row could not be read.
      *
      * @param  list<string>  $row
-     * @return array{date: string, cents: int, description: string, bankCategory: ?string}|string
+     * @return array{date: string, cents: int, description: string, bankCategory: ?string, details: array<string, mixed>}|string
      */
     public function read(array $row): array|string
     {
@@ -191,7 +256,73 @@ final class Layout
             'cents' => $cents,
             'description' => mb_substr($description, 0, 2000),
             'bankCategory' => $category === '' ? null : $category,
+            'details' => $this->details($row, $category === '' ? null : $category, $description),
         ];
+    }
+
+    /**
+     * What else the bank said about the row, as the entry's bank fields. Empty
+     * cells are left out; nothing here stops a row from importing.
+     *
+     * @param  list<string>  $row
+     * @return array<string, mixed>
+     */
+    private function details(array $row, ?string $category, string $description): array
+    {
+        $cell = function (?int $column, int $max) use ($row): ?string {
+            if ($column === null) {
+                return null;
+            }
+
+            $value = trim(preg_replace('/\s+/', ' ', $row[$column] ?? '') ?? '');
+
+            return $value === '' ? null : mb_substr($value, 0, $max);
+        };
+
+        $posted = $cell($this->postedColumn, 40);
+        $posted = $posted === null ? null : self::parseDate($posted, $this->dateFormat)?->format('Y-m-d');
+        $balance = $cell($this->balanceColumn, 40);
+        [$foreign, $currency] = self::parseForeign($cell($this->foreignAmountColumn, 60));
+
+        $details = [
+            'bank_description' => $description === '' ? null : $description,
+            'bank_reference' => $cell($this->referenceColumn, 191),
+            'posted_on' => $posted,
+            'check_number' => $cell($this->checkColumn, 32),
+            'bank_category' => $category === null ? null : mb_substr($category, 0, 120),
+            'payment_type' => $cell($this->typeColumn, 60),
+            'foreign_amount' => $foreign,
+            'foreign_currency' => $cell($this->foreignCurrencyColumn, 10) ?? $currency,
+            'balance_cents' => $balance === null ? null : self::parseAmount($balance),
+            'location' => $cell($this->locationColumn, 255),
+        ];
+
+        return array_filter($details, fn ($v) => $v !== null);
+    }
+
+    /**
+     * `12.50 EUR`, `€12.50`, `JPY 1,200`, `-8.00`: the amount as a plain decimal
+     * string and the currency when the cell names one.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public static function parseForeign(?string $value): array
+    {
+        if ($value === null || ! preg_match('/-?\(?[0-9][0-9,]*(?:\.[0-9]+)?\)?/', $value, $m)) {
+            return [null, null];
+        }
+
+        $number = str_replace([',', '(', ')'], '', $m[0]);
+        $negative = str_starts_with($m[0], '(') || str_starts_with($number, '-');
+        $number = ltrim($number, '-');
+
+        if (! is_numeric($number) || (float) $number >= 1e11) {
+            return [null, null];
+        }
+
+        $currency = trim(str_replace($m[0], '', $value), " \t-:");
+
+        return [($negative ? '-' : '').$number, $currency === '' ? null : mb_substr($currency, 0, 10)];
     }
 
     /**

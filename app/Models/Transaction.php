@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\TransactionKind;
+use App\Tallora\Format;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,12 +29,24 @@ use Illuminate\Support\Carbon;
  * @property bool $is_sample
  * @property int|null $needs_look_by
  * @property Carbon|null $needs_look_at
+ * @property string|null $bank_description
+ * @property string|null $bank_reference
+ * @property Carbon|null $posted_on
+ * @property string|null $check_number
+ * @property string|null $bank_category
+ * @property string|null $payment_type
+ * @property string|null $foreign_amount
+ * @property string|null $foreign_currency
+ * @property int|null $balance_cents
+ * @property string|null $location
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable([
     'client_id', 'date', 'account_id', 'amount_cents', 'kind', 'category_id',
     'note', 'transfer_id', 'is_sample',
+    'bank_description', 'bank_reference', 'posted_on', 'check_number', 'bank_category',
+    'payment_type', 'foreign_amount', 'foreign_currency', 'balance_cents', 'location',
 ])]
 class Transaction extends Model
 {
@@ -71,7 +85,49 @@ class Transaction extends Model
             'kind' => TransactionKind::class,
             'is_sample' => 'boolean',
             'needs_look_at' => 'datetime',
+            'posted_on' => 'date',
+            'foreign_amount' => 'decimal:4',
+            'balance_cents' => 'integer',
         ];
+    }
+
+    /** The fields the bank's CSV filled in, for showing; empty for entries added by hand. */
+    public const BANK_FIELDS = ['bank_description', 'bank_reference', 'posted_on', 'check_number', 'bank_category',
+        'payment_type', 'foreign_amount', 'foreign_currency', 'balance_cents', 'location'];
+
+    public function hasBankDetails(): bool
+    {
+        foreach (self::BANK_FIELDS as $field) {
+            if ($this->{$field} !== null && $this->{$field} !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The bank's details as label => text, in a fixed order, for the details
+     * view. Empty for entries added by hand.
+     *
+     * @return array<string, string>
+     */
+    public function bankDetails(string $symbol): array
+    {
+        $foreign = $this->foreign_amount === null ? null
+            : rtrim(rtrim(number_format((float) $this->foreign_amount, 4, '.', ','), '0'), '.').($this->foreign_currency ? ' '.$this->foreign_currency : '');
+
+        return array_filter([
+            __('Bank description') => $this->bank_description,
+            __('Type') => $this->payment_type,
+            __('Bank category') => $this->bank_category,
+            __('Location') => $this->location,
+            __('Posted') => $this->posted_on ? Format::fullDate(DateTimeImmutable::createFromInterface($this->posted_on)) : null,
+            __('Foreign amount') => $foreign,
+            __('Balance after') => $this->balance_cents === null ? null : Format::money($this->balance_cents, $symbol),
+            __('Check number') => $this->check_number,
+            __('Reference') => $this->bank_reference,
+        ], fn ($v) => $v !== null && $v !== '');
     }
 
     /**

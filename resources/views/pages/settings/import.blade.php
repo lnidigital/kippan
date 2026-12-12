@@ -11,6 +11,7 @@ use Flux\Flux;
 use Livewire\Attributes\Title;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use App\Actions\Tallora\ApplyRules;
 use App\Models\ImportBatch;
 
 /**
@@ -93,7 +94,7 @@ new #[Title('Import')] class extends LedgerComponent {
     {
         $layout = Layout::fromArray($this->layout);
         $this->layout = $layout->toArray();
-        $this->rows = (new Review($this->ledger, (string) $this->accountId, $this->deletedKeys()))->rows($this->csv(), $layout, $this->useHistory);
+        $this->rows = (new Review($this->ledger, (string) $this->accountId, $this->deletedKeys(), $this->bankReferences(), $this->ruleCategory()))->rows($this->csv(), $layout, $this->useHistory);
         $this->showImported = false;
         $this->step = 'review';
     }
@@ -109,7 +110,7 @@ new #[Title('Import')] class extends LedgerComponent {
         if (preg_match('/^(\d+)\.kind$/', $key, $m)) {
             $row = &$this->rows[(int) $m[1]];
             $row['categoryId'] = in_array($row['kind'], ['expense', 'income'], true)
-                ? (new Review($this->ledger, (string) $this->accountId))->suggest($row['description'], $row['bankCategory'], $row['kind'], $this->useHistory)
+                ? (new Review($this->ledger, (string) $this->accountId, rule: $this->ruleCategory()))->suggest($row['description'], $row['bankCategory'], $row['kind'], $this->useHistory)
                 : $row['categoryId'];
             $row['learnedId'] = in_array($row['kind'], ['expense', 'income'], true)
                 ? (new Review($this->ledger, (string) $this->accountId))->learned($row['description'], $row['kind'])
@@ -126,7 +127,8 @@ new #[Title('Import')] class extends LedgerComponent {
         $review = new Review($this->ledger, (string) $this->accountId);
 
         foreach ($this->rows as &$row) {
-            if (! in_array($row['kind'], ['expense', 'income'], true) || ($row['learnedId'] ?? null) === null) {
+            // A rule's category stays: the rule was written on purpose.
+            if (! in_array($row['kind'], ['expense', 'income'], true) || ($row['learnedId'] ?? null) === null || ($row['byRule'] ?? null) !== null) {
                 continue;
             }
 
@@ -138,6 +140,34 @@ new #[Title('Import')] class extends LedgerComponent {
                 $row['categoryId'] = $bank;
             }
         }
+    }
+
+    /**
+     * The bank's references already on the account's entries, so a re-import
+     * of the same charge is recognised whatever its note now says.
+     *
+     * @return list<string>
+     */
+    private function bankReferences(): array
+    {
+        return $this->user()->transactions()
+            ->whereHas('account', fn ($q) => $q->where('client_id', (string) $this->accountId))
+            ->whereNotNull('bank_reference')
+            ->pluck('bank_reference')
+            ->all();
+    }
+
+    /**
+     * The category a rule gives a row on this account, as a client id.
+     *
+     * @return \Closure(string, int): ?string
+     */
+    private function ruleCategory(): \Closure
+    {
+        $rules = ApplyRules::for($this->user()->organization());
+        $accountId = $this->user()->accounts()->where('client_id', (string) $this->accountId)->value('id');
+
+        return fn (string $description, int $cents) => $rules->isEmpty() ? null : $rules->category([$description], $accountId, $cents)?->client_id;
     }
 
     public function import(): void
@@ -407,6 +437,23 @@ new #[Title('Import')] class extends LedgerComponent {
                             </flux:select>
                         @endif
                     </div>
+
+                    <details class="group rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="layout-details" @if (collect(Layout::DETAIL_COLUMNS)->keys()->contains(fn ($k) => ($layout[$k] ?? null) !== null && ($layout[$k] ?? '') !== '')) open @endif>
+                        <summary class="cursor-pointer select-none px-4 py-3 text-sm font-medium">
+                            {{ __('More details to keep (optional)') }}
+                            <span class="font-normal text-zinc-500 dark:text-zinc-400">· {{ __('saved on each entry and shown in its details') }}</span>
+                        </summary>
+                        <div class="grid grid-cols-2 gap-4 px-4 pb-4 md:grid-cols-3">
+                            @foreach (Layout::DETAIL_COLUMNS as $property => $label)
+                                <flux:select wire:model.live="layout.{{ $property }}" :label="__($label)" data-test="layout-{{ $property }}">
+                                    <flux:select.option value="">{{ __('None') }}</flux:select.option>
+                                    @foreach ($columns as $i => $name)
+                                        <flux:select.option :value="$i">{{ $name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                            @endforeach
+                        </div>
+                    </details>
 
                     <div>
                         <flux:heading size="sm" class="mb-2">{{ __('How the first rows read') }}</flux:heading>
