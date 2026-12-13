@@ -1,4 +1,2 @@
-{{-- Kippan's mark: a K. --}}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 42" {{ $attributes }}>
-    <path fill="currentColor" d="M8 4h7v14.2L27.4 4H36L22.6 18.6 37 38h-8.7L17.9 23.6 15 26.7V38H8V4Z" />
-</svg>
+{{-- Kippan's mark: dots drawing a K. Drawn by kippan-mobile/assets/icon/make_icon.py. --}}
+<svg {{ $attributes }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="kb-{{ $id = \Illuminate\Support\Str::random(6) }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#282626"/><stop offset="1" stop-color="#1A1B1F"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#kb-{{ $id }})"/><circle cx="27.2" cy="27.2" r="7.6" fill="#FF922B"/><circle cx="50" cy="27.2" r="7.6" fill="#34543C"/><circle cx="72.8" cy="27.2" r="7.6" fill="#FF922B"/><circle cx="27.2" cy="50" r="7.6" fill="#FF922B"/><circle cx="50" cy="50" r="7.6" fill="#FF922B"/><circle cx="72.8" cy="50" r="7.6" fill="#34543C"/><circle cx="27.2" cy="72.8" r="7.6" fill="#FF922B"/><circle cx="50" cy="72.8" r="7.6" fill="#34543C"/><circle cx="72.8" cy="72.8" r="7.6" fill="#FF922B"/></svg>

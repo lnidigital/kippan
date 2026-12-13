@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TagController;
 use App\Http\Controllers\Api\V1\TransactionController;
 use App\Http\Controllers\Api\V1\TransferController;
+use App\Http\Controllers\AvatarController;
 use App\Http\Middleware\UseApiOrganization;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('user', [AuthController::class, 'user'])->name('user');
         Route::delete('user', [AuthController::class, 'destroy'])->middleware('throttle:6,1')->name('user.destroy');
         Route::put('user', [ProfileController::class, 'update'])->name('user.update');
+        Route::post('user/avatar', [ProfileController::class, 'avatar'])->middleware('throttle:20,1')->name('user.avatar');
+        Route::delete('user/avatar', [ProfileController::class, 'removeAvatar'])->name('user.avatar.remove');
+        Route::get('users/{user}/avatar', [AvatarController::class, 'show'])->whereNumber('user')->name('avatar');
         Route::middleware('throttle:6,1')->group(function () {
             Route::put('user/password', [ProfileController::class, 'password'])->name('user.password');
             Route::post('user/two-factor', [ProfileController::class, 'enableTwoFactor'])->name('user.two-factor.enable');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\Tallora\AttachmentFileController;
 use App\Http\Controllers\Tallora\BillLinkController;
 use App\Http\Controllers\Tallora\EntryLinkController;
@@ -43,9 +44,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/data/csv', [ExportController::class, 'csv'])->name('ledger.csv');
     Route::get('settings/import/{batch}/file', ImportFileController::class)->whereNumber('batch')->name('ledger.import.file');
     Route::get('attachments/{attachment}', AttachmentFileController::class)->whereNumber('attachment')->name('ledger.attachment');
+    Route::get('avatars/{user}', [AvatarController::class, 'show'])->whereNumber('user')->name('avatar');
 
     Route::post('timezone', TimezoneController::class)->name('timezone');
 });
+
+// A profile photo for push notifications, which fetch it without signing in.
+Route::get('avatars/{user}/signed', [AvatarController::class, 'signed'])->whereNumber('user')->middleware('signed')->name('avatar.signed');
 
 // Signed in, but not necessarily verified: a newly registered invitee can join straight away.
 // Open to guests: someone without an account is sent to sign up, then back here.

@@ -92,6 +92,7 @@ class NotificationController extends Controller
             'id' => $notification->id,
             'kind' => $data['kind'] ?? null,
             'author' => $data['author'] ?? null,
+            'author_avatar' => isset($data['author_id']) ? User::query()->whereKey((int) $data['author_id'])->first()?->apiAvatarUrl() : null,
             'title' => $data['title'] ?? null,
             'body' => $data['body'] ?? null,
             'organization' => $data['organization'] ?? null,

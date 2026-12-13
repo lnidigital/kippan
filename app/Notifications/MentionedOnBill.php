@@ -40,6 +40,7 @@ class MentionedOnBill extends Notification
         return [
             'kind' => 'bill-mention',
             'author' => $this->comment->user->name ?? __('Someone'),
+            'author_id' => $this->comment->user_id,
             'title' => $rule->name,
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $rule->organization->name,
@@ -55,6 +56,11 @@ class MentionedOnBill extends Notification
         $rule = $this->comment->billRule;
 
         return ['kind' => 'bill-mention', 'organization_id' => $rule->organization_id, 'bill_id' => $rule->client_id];
+    }
+
+    protected function pushAuthor(): ?User
+    {
+        return $this->comment->user;
     }
 
     /** @return array{string, string} */

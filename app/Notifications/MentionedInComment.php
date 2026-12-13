@@ -49,6 +49,7 @@ class MentionedInComment extends Notification
         return [
             'kind' => 'entry-mention',
             'author' => $this->comment->user->name ?? __('Someone'),
+            'author_id' => $this->comment->user_id,
             'title' => $what.' · '.Format::money(abs($transaction->amount_cents), $organization->currency_symbol).' · '.$transaction->date->format('j M'),
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $organization->name,
@@ -64,6 +65,11 @@ class MentionedInComment extends Notification
         $transaction = $this->comment->transaction;
 
         return ['kind' => 'entry-mention', 'organization_id' => $transaction->organization_id, 'entry_id' => $transaction->client_id];
+    }
+
+    protected function pushAuthor(): ?User
+    {
+        return $this->comment->user;
     }
 
     /** @return array{string, string} */

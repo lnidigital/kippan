@@ -69,13 +69,18 @@ new #[Title('Notifications')] class extends Component {
         </flux:card>
     @else
         <flux:card class="divide-y divide-zinc-100 py-0 dark:divide-zinc-700">
+            @php
+                $authors = \App\Models\User::query()->whereIn('id', $all->take($limit)->pluck('data.author_id')->filter()->unique()->values())->get()->keyBy('id');
+            @endphp
             @foreach ($all->take($limit) as $n)
                 @php
                     $d = $n->data;
                     $isNew = in_array($n->id, $fresh, true);
+                    $author = isset($d['author_id']) ? $authors->get($d['author_id']) : null;
                 @endphp
                 <div class="group flex items-start gap-3 py-3" wire:key="n-{{ $n->id }}" data-test="notification">
                     <span class="mt-2 size-2 shrink-0 rounded-full {{ $isNew ? 'bg-red-500' : 'bg-transparent' }}" @if ($isNew) data-test="notification-new" @endif></span>
+                    <flux:avatar size="sm" circle class="shrink-0" :name="$d['author'] ?? '?'" :initials="$author?->initials() ?? mb_strtoupper(mb_substr($d['author'] ?? '?', 0, 1))" :src="$author?->avatarUrl()" />
                     <a href="{{ $d['url'] ?? '#' }}" class="min-w-0 flex-1">
                         <div class="text-sm">
                             <span class="font-medium">{{ $d['author'] ?? __('Someone') }}</span>

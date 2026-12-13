@@ -144,6 +144,7 @@ class OrganizationController extends ApiController
                 'id' => $m->id,
                 'name' => $m->name,
                 'email' => $m->email,
+                'avatar_url' => $m->apiAvatarUrl(),
                 'role' => $m->getRelationValue('membership')?->getAttribute('role'),
                 'me' => $m->id === $viewer->id,
             ])->values(),

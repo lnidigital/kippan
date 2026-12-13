@@ -18,9 +18,7 @@
 
         <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
             <a href="{{ route('home') }}" class="flex items-center gap-2" aria-label="Kippan">
-                <span class="flex size-8 items-center justify-center rounded-md bg-zinc-900 dark:bg-white">
-                    <x-app-logo-icon class="size-5 fill-current text-white dark:text-zinc-900" />
-                </span>
+                <x-app-logo-icon class="size-8" />
                 <span class="text-lg font-semibold">Kippan</span>
             </a>
             <nav class="flex items-center gap-2 text-sm" data-test="landing-nav">

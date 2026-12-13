@@ -41,6 +41,7 @@ class MentionedOnPerk extends Notification
         return [
             'kind' => 'perk-mention',
             'author' => $this->comment->user->name ?? __('Someone'),
+            'author_id' => $this->comment->user_id,
             'title' => $perk->name,
             'body' => Str::limit($this->comment->body, 300),
             'organization' => $perk->organization->name,
@@ -56,6 +57,11 @@ class MentionedOnPerk extends Notification
         $perk = $this->comment->cardPerk;
 
         return ['kind' => 'perk-mention', 'organization_id' => $perk->organization_id, 'perk_id' => $perk->id];
+    }
+
+    protected function pushAuthor(): ?User
+    {
+        return $this->comment->user;
     }
 
     /** @return array{string, string} */

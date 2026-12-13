@@ -212,7 +212,7 @@ new #[Title('Organizations')] class extends Component {
                         @foreach ($members as $member)
                             @php($role = $member->getRelationValue('membership')?->getAttribute('role'))
                             <div class="flex items-center gap-3 py-3" wire:key="member-{{ $member->id }}" data-test="org-member">
-                                <flux:avatar size="sm" :name="$member->name" :initials="$member->initials()" />
+                                <flux:avatar size="sm" :name="$member->name" :initials="$member->initials()" :src="$member->avatarUrl()" />
                                 <div class="min-w-0 flex-1">
                                     <div class="truncate text-sm font-medium">{{ $member->name }} @if ($member->id === $user->id)<span class="text-zinc-500">({{ __('you') }})</span>@endif</div>
                                     <div class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $member->email }} · {{ $role === 'owner' ? __('Owner') : __('Member') }}</div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\UpdateAvatar;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Http\Resources\UserResource;
@@ -22,6 +23,24 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 class ProfileController extends ApiController
 {
     use PasswordValidationRules, ProfileValidationRules;
+
+    /** A new profile photo: any common image, cropped square and shrunk on the server. */
+    public function avatar(Request $request, UpdateAvatar $avatars): UserResource
+    {
+        $request->validate(['photo' => ['required', 'file', 'image', 'max:'.UpdateAvatar::MAX_KB]]);
+        $user = $this->user($request);
+        $avatars->handle($user, $request->file('photo'));
+
+        return new UserResource($user->fresh());
+    }
+
+    public function removeAvatar(Request $request, UpdateAvatar $avatars): UserResource
+    {
+        $user = $this->user($request);
+        $avatars->remove($user);
+
+        return new UserResource($user->fresh());
+    }
 
     /** Name and email. A changed email is no longer verified, as on the website. */
     public function update(Request $request): UserResource

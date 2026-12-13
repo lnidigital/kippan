@@ -113,6 +113,7 @@ class CommentController extends ApiController
             'id' => $c->id,
             'body' => $c->body,
             'author' => $c->user->name ?? null,
+            'author_avatar' => $c->user?->apiAvatarUrl(),
             'mine' => $c->user_id === $viewer->id,
             'created_at' => $c->created_at?->toIso8601String(),
         ];

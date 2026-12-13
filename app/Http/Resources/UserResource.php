@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'avatar_url' => $this->resource->apiAvatarUrl(),
             'dismissed_notices' => $this->dismissed_notices ?? [],
             'mention_emails' => $this->mention_emails ?? true,
             'email_verified_at' => $this->email_verified_at,

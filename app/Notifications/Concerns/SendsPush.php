@@ -36,11 +36,29 @@ trait SendsPush
             : [];
     }
 
+    /** Who the push is from, so it can carry their profile photo. */
+    protected function pushAuthor(): ?User
+    {
+        return null;
+    }
+
     public function toFcm(object $notifiable): FcmMessage
     {
         [$title, $body] = $this->pushText();
+        // Firebase fetches the picture itself, without signing in: a link signed for a week.
+        $image = $this->pushAuthor()?->signedAvatarUrl();
 
-        return (new FcmMessage(notification: new FcmNotification(title: $title, body: $body)))
+        $message = (new FcmMessage(notification: new FcmNotification(title: $title, body: $body, image: $image)))
             ->data(array_map('strval', $this->pushData()));
+
+        if ($image !== null) {
+            // Android shows it on its own; iPhones need the app's notification
+            // service extension to download it.
+            $message->custom([
+                'apns' => ['payload' => ['aps' => ['mutable-content' => 1]], 'fcm_options' => ['image' => $image]],
+            ]);
+        }
+
+        return $message;
     }
 }

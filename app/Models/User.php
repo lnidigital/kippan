@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -22,6 +24,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * @property int $id
  * @property string $name
+ * @property string|null $avatar_path
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -61,6 +64,10 @@ class User extends Authenticatable implements PasskeyUser
         // An organization they own goes with them, unless others share it: then the
         // member who joined first becomes its owner.
         static::deleting(function (User $user): void {
+            if ($user->avatar_path !== null) {
+                Storage::disk((string) config('filesystems.attachments'))->delete($user->avatar_path);
+            }
+
             foreach ($user->organizations()->wherePivot('role', Organization::OWNER)->get() as $organization) {
                 $heir = $organization->users()->whereKeyNot($user->id)->orderBy('organization_user.id')->first();
 
@@ -289,6 +296,30 @@ class User extends Authenticatable implements PasskeyUser
     /**
      * Get the user's initials
      */
+    /** Whether this person may see the other's profile: themselves, or someone in one of their organizations. */
+    public function canSee(User $other): bool
+    {
+        return $other->is($this) || $this->organizations()->whereIn('organizations.id', $other->organizations()->select('organizations.id'))->exists();
+    }
+
+    /** The profile photo for the website, or null for initials. */
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path === null ? null : route('avatar', ['user' => $this->id, 'v' => pathinfo($this->avatar_path, PATHINFO_FILENAME)]);
+    }
+
+    /** The profile photo through the API, for the app, which sends its token. */
+    public function apiAvatarUrl(): ?string
+    {
+        return $this->avatar_path === null ? null : route('api.v1.avatar', ['user' => $this->id, 'v' => pathinfo($this->avatar_path, PATHINFO_FILENAME)]);
+    }
+
+    /** A link that works without signing in for a week: push notifications fetch the picture this way. */
+    public function signedAvatarUrl(): ?string
+    {
+        return $this->avatar_path === null ? null : URL::temporarySignedRoute('avatar.signed', now()->addDays(7), ['user' => $this->id, 'v' => pathinfo($this->avatar_path, PATHINFO_FILENAME)]);
+    }
+
     public function initials(): string
     {
         $initials = Str::initials($this->name, true);

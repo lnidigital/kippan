@@ -309,7 +309,7 @@ new #[Title('Perks')] class extends LedgerComponent {
                             @foreach ($this->comments as $c)
                                 <li class="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60" wire:key="perk-comment-{{ $c->id }}" data-test="perk-comment">
                                     <div class="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">@if ($c->user_id !== auth()->id())<span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $c->user?->name ?? __('Someone') }}</span> · @endif{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
+                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">@if ($c->user_id !== auth()->id())<span class="inline-flex items-center gap-1 align-middle"><flux:avatar size="xs" circle :name="$c->user?->name ?? '?'" :initials="$c->user?->initials() ?? '?'" :src="$c->user?->avatarUrl()" /><span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $c->user?->name ?? __('Someone') }}</span></span> · @endif{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
                                         @if ($c->user_id === auth()->id())
                                             <button type="button" class="hover:text-red-600" wire:click="deleteComment({{ $c->id }})" wire:confirm="{{ __('Delete this comment?') }}" data-test="perk-comment-delete">{{ __('Delete') }}</button>
                                         @endif

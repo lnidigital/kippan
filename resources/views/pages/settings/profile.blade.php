@@ -8,9 +8,30 @@ use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
+use App\Actions\Tallora\UpdateAvatar;
 
 new #[Title('Profile settings')] class extends Component {
     use ProfileValidationRules;
+    use WithFileUploads;
+
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    public $photo = null;
+
+    /** Saved as soon as it is picked: a photo needs no Save button. */
+    public function updatedPhoto(UpdateAvatar $avatars): void
+    {
+        $this->validate(['photo' => ['required', 'file', 'image', 'max:'.UpdateAvatar::MAX_KB]]);
+        $avatars->handle(Auth::user(), $this->photo);
+        $this->reset('photo');
+        Flux::toast(variant: 'success', text: __('Photo updated.'));
+    }
+
+    public function removePhoto(UpdateAvatar $avatars): void
+    {
+        $avatars->remove(Auth::user());
+        Flux::toast(text: __('Photo removed. Your initials show instead.'));
+    }
 
     public string $name = '';
     public string $email = '';
@@ -82,6 +103,26 @@ new #[Title('Profile settings')] class extends Component {
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
 
     <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
+        <div class="my-6 flex items-center gap-4" data-test="profile-photo">
+            <flux:avatar size="xl" circle :name="auth()->user()->name" :initials="auth()->user()->initials()" :src="auth()->user()->avatarUrl()" wire:key="avatar-{{ auth()->user()->avatar_path }}" />
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="cursor-pointer">
+                        <span class="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-700 dark:hover:bg-zinc-600">
+                            <span wire:loading.remove wire:target="photo">{{ auth()->user()->avatar_path ? __('Change photo') : __('Add a photo') }}</span>
+                            <span wire:loading wire:target="photo">{{ __('Uploading…') }}</span>
+                        </span>
+                        <input type="file" wire:model="photo" accept="image/*" class="sr-only" data-test="profile-photo-input">
+                    </label>
+                    @if (auth()->user()->avatar_path)
+                        <flux:button size="sm" variant="ghost" wire:click="removePhoto" data-test="profile-photo-remove">{{ __('Remove') }}</flux:button>
+                    @endif
+                </div>
+                <flux:text size="sm">{{ __('Shown to people in your organizations, beside your comments and in notifications.') }}</flux:text>
+                <flux:error name="photo" />
+            </div>
+        </div>
+
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
