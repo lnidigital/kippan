@@ -27,13 +27,26 @@ class PostPerkComment
         $comment = $perk->comments()->create(['user_id' => $author->id, 'body' => $body]);
         $emailed = [];
 
-        foreach (Mentions::in($body, PostComment::others($author)) as $person) {
+        $mentioned = Mentions::in($body, PostComment::others($author));
+
+        foreach ($mentioned as $person) {
             try {
                 $person->notify(new MentionedOnPerk($comment));
 
                 if ($person->mention_emails !== false) {
                     $emailed[] = $person->name;
                 }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        // Whoever added it hears about every comment, mentioned or not.
+        $creator = $perk->creator;
+        if ($creator !== null && $creator->id !== $author->id && ! $mentioned->contains('id', $creator->id)
+            && $creator->belongsToOrganization($perk->organization)) {
+            try {
+                $creator->notify(new MentionedOnPerk($comment, mentioned: false));
             } catch (Throwable $e) {
                 report($e);
             }

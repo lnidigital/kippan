@@ -16,7 +16,16 @@ class MentionedOnBill extends Notification
 {
     use SendsPush;
 
-    public function __construct(public BillRuleComment $comment) {}
+    /**
+     * @param  bool  $mentioned  false when it goes to the bill's creator,
+     *                           who was not mentioned: page and phone only.
+     */
+    public function __construct(public BillRuleComment $comment, public bool $mentioned = true) {}
+
+    private function kind(): string
+    {
+        return $this->mentioned ? 'bill-mention' : 'bill-comment';
+    }
 
     /**
      * @return list<string>
@@ -25,7 +34,7 @@ class MentionedOnBill extends Notification
     {
         return [
             'database',
-            ...($notifiable instanceof User && $notifiable->mention_emails === false ? [] : ['mail']),
+            ...(! $this->mentioned || ($notifiable instanceof User && $notifiable->mention_emails === false) ? [] : ['mail']),
             ...$this->pushChannels($notifiable),
         ];
     }
@@ -38,7 +47,7 @@ class MentionedOnBill extends Notification
         $rule = $this->comment->billRule;
 
         return [
-            'kind' => 'bill-mention',
+            'kind' => $this->kind(),
             'author' => $this->comment->user->name ?? __('Someone'),
             'author_id' => $this->comment->user_id,
             'title' => $rule->name,
@@ -55,7 +64,7 @@ class MentionedOnBill extends Notification
     {
         $rule = $this->comment->billRule;
 
-        return ['kind' => 'bill-mention', 'organization_id' => $rule->organization_id, 'bill_id' => $rule->client_id];
+        return ['kind' => $this->kind(), 'organization_id' => $rule->organization_id, 'bill_id' => $rule->client_id];
     }
 
     protected function pushAuthor(): ?User
@@ -67,7 +76,7 @@ class MentionedOnBill extends Notification
     protected function pushText(): array
     {
         return [
-            __(':name asked you about :bill', ['name' => $this->comment->user->name ?? __('Someone'), 'bill' => Str::limit($this->comment->billRule->name, 40)]),
+            ($this->mentioned ? __(':name asked you about :bill', ['name' => $this->comment->user->name ?? __('Someone'), 'bill' => Str::limit($this->comment->billRule->name, 40)]) : __(':name commented on :bill', ['name' => $this->comment->user->name ?? __('Someone'), 'bill' => Str::limit($this->comment->billRule->name, 40)])),
             Str::limit($this->comment->body, 180),
         ];
     }

@@ -30,13 +30,26 @@ class PostBillComment
         $comment = $rule->comments()->create(['user_id' => $author->id, 'body' => $body]);
         $emailed = [];
 
-        foreach (Mentions::in($body, PostComment::others($author)) as $person) {
+        $mentioned = Mentions::in($body, PostComment::others($author));
+
+        foreach ($mentioned as $person) {
             try {
                 $person->notify(new MentionedOnBill($comment));
 
                 if ($person->mention_emails !== false) {
                     $emailed[] = $person->name;
                 }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        // Whoever added it hears about every comment, mentioned or not.
+        $creator = $rule->creator;
+        if ($creator !== null && $creator->id !== $author->id && ! $mentioned->contains('id', $creator->id)
+            && $creator->belongsToOrganization($rule->organization)) {
+            try {
+                $creator->notify(new MentionedOnBill($comment, mentioned: false));
             } catch (Throwable $e) {
                 report($e);
             }

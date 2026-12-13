@@ -84,7 +84,14 @@ new #[Title('Notifications')] class extends Component {
                     <a href="{{ $d['url'] ?? '#' }}" class="min-w-0 flex-1">
                         <div class="text-sm">
                             <span class="font-medium">{{ $d['author'] ?? __('Someone') }}</span>
-                            {{ ($d['kind'] ?? '') === 'perk-mention' ? __('mentioned you on a card perk') : __('mentioned you on an entry') }}
+                            {{ match ($d['kind'] ?? '') {
+                                'perk-mention' => __('mentioned you on a card perk'),
+                                'bill-mention' => __('mentioned you on a recurring payment'),
+                                'entry-comment' => __('commented on your entry'),
+                                'bill-comment' => __('commented on your recurring payment'),
+                                'perk-comment' => __('commented on your card perk'),
+                                default => __('mentioned you on an entry'),
+                            } }}
                             <span class="text-zinc-500 dark:text-zinc-400">· {{ $d['title'] ?? '' }}</span>
                         </div>
                         @if (! empty($d['body']))

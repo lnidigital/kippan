@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsCreator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CardPerk extends Model
 {
+    use RecordsCreator;
+
     public const KINDS = ['reward', 'credit', 'fee'];
 
     public const CADENCES = ['monthly', 'quarterly', 'semiannual', 'yearly'];

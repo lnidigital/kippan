@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Cadence;
+use App\Models\Concerns\RecordsCreator;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,8 @@ use Illuminate\Support\Carbon;
 ])]
 class BillRule extends Model
 {
+    use RecordsCreator;
+
     /**
      * @return array<string, string>
      */

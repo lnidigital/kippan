@@ -17,7 +17,16 @@ class MentionedInComment extends Notification
 {
     use SendsPush;
 
-    public function __construct(public TransactionComment $comment) {}
+    /**
+     * @param  bool  $mentioned  false when it goes to the entry's creator,
+     *                           who was not mentioned: page and phone only.
+     */
+    public function __construct(public TransactionComment $comment, public bool $mentioned = true) {}
+
+    private function kind(): string
+    {
+        return $this->mentioned ? 'entry-mention' : 'entry-comment';
+    }
 
     /**
      * @return list<string>
@@ -28,7 +37,7 @@ class MentionedInComment extends Notification
         // off; and to their phones when the app is signed in on one.
         return [
             'database',
-            ...($notifiable instanceof User && $notifiable->mention_emails === false ? [] : ['mail']),
+            ...(! $this->mentioned || ($notifiable instanceof User && $notifiable->mention_emails === false) ? [] : ['mail']),
             ...$this->pushChannels($notifiable),
         ];
     }
@@ -47,7 +56,7 @@ class MentionedInComment extends Notification
             : ($transaction->category->name ?? __('an entry'));
 
         return [
-            'kind' => 'entry-mention',
+            'kind' => $this->kind(),
             'author' => $this->comment->user->name ?? __('Someone'),
             'author_id' => $this->comment->user_id,
             'title' => $what.' · '.Format::money(abs($transaction->amount_cents), $organization->currency_symbol).' · '.$transaction->date->format('j M'),
@@ -64,7 +73,7 @@ class MentionedInComment extends Notification
     {
         $transaction = $this->comment->transaction;
 
-        return ['kind' => 'entry-mention', 'organization_id' => $transaction->organization_id, 'entry_id' => $transaction->client_id];
+        return ['kind' => $this->kind(), 'organization_id' => $transaction->organization_id, 'entry_id' => $transaction->client_id];
     }
 
     protected function pushAuthor(): ?User
@@ -81,7 +90,7 @@ class MentionedInComment extends Notification
             : ($transaction->category->name ?? __('an entry'));
 
         return [
-            __(':name asked you about :what', ['name' => $this->comment->user->name ?? __('Someone'), 'what' => Str::limit($what, 40)]),
+            ($this->mentioned ? __(':name asked you about :what', ['name' => $this->comment->user->name ?? __('Someone'), 'what' => Str::limit($what, 40)]) : __(':name commented on :what', ['name' => $this->comment->user->name ?? __('Someone'), 'what' => Str::limit($what, 40)])),
             Str::limit($this->comment->body, 180),
         ];
     }

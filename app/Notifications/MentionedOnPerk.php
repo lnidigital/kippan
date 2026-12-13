@@ -13,7 +13,16 @@ class MentionedOnPerk extends Notification
 {
     use SendsPush;
 
-    public function __construct(public CardPerkComment $comment) {}
+    /**
+     * @param  bool  $mentioned  false when it goes to the perk's creator,
+     *                           who was not mentioned: page and phone only.
+     */
+    public function __construct(public CardPerkComment $comment, public bool $mentioned = true) {}
+
+    private function kind(): string
+    {
+        return $this->mentioned ? 'perk-mention' : 'perk-comment';
+    }
 
     /**
      * @return list<string>
@@ -24,7 +33,7 @@ class MentionedOnPerk extends Notification
         // off; and to their phones when the app is signed in on one.
         return [
             'database',
-            ...($notifiable instanceof User && $notifiable->mention_emails === false ? [] : ['mail']),
+            ...(! $this->mentioned || ($notifiable instanceof User && $notifiable->mention_emails === false) ? [] : ['mail']),
             ...$this->pushChannels($notifiable),
         ];
     }
@@ -39,7 +48,7 @@ class MentionedOnPerk extends Notification
         $perk = $this->comment->cardPerk;
 
         return [
-            'kind' => 'perk-mention',
+            'kind' => $this->kind(),
             'author' => $this->comment->user->name ?? __('Someone'),
             'author_id' => $this->comment->user_id,
             'title' => $perk->name,
@@ -56,7 +65,7 @@ class MentionedOnPerk extends Notification
     {
         $perk = $this->comment->cardPerk;
 
-        return ['kind' => 'perk-mention', 'organization_id' => $perk->organization_id, 'perk_id' => $perk->id];
+        return ['kind' => $this->kind(), 'organization_id' => $perk->organization_id, 'perk_id' => $perk->id];
     }
 
     protected function pushAuthor(): ?User
@@ -68,7 +77,7 @@ class MentionedOnPerk extends Notification
     protected function pushText(): array
     {
         return [
-            __(':name mentioned you on :perk', ['name' => $this->comment->user->name ?? __('Someone'), 'perk' => Str::limit($this->comment->cardPerk->name, 40)]),
+            ($this->mentioned ? __(':name mentioned you on :perk', ['name' => $this->comment->user->name ?? __('Someone'), 'perk' => Str::limit($this->comment->cardPerk->name, 40)]) : __(':name commented on :perk', ['name' => $this->comment->user->name ?? __('Someone'), 'perk' => Str::limit($this->comment->cardPerk->name, 40)])),
             Str::limit($this->comment->body, 180),
         ];
     }

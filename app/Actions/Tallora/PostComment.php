@@ -54,6 +54,17 @@ class PostComment
             }
         }
 
+        // Whoever added it hears about every comment, mentioned or not.
+        $creator = $transaction->creator;
+        if ($creator !== null && $creator->id !== $author->id && ! $mentioned->contains('id', $creator->id)
+            && $creator->belongsToOrganization($transaction->organization)) {
+            try {
+                $creator->notify(new MentionedInComment($comment, mentioned: false));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
         return [$comment, $emailed];
     }
 

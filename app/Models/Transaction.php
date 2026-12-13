@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TransactionKind;
+use App\Models\Concerns\RecordsCreator;
 use App\Tallora\Format;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -50,6 +51,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Transaction extends Model
 {
+    use RecordsCreator;
+
     protected static function booted(): void
     {
         // Deleting one half of a transfer alone would leave the ledger out by
