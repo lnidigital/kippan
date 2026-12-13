@@ -100,6 +100,9 @@ class AvatarTest extends TestCase
         $fcm = (new MentionedInComment($comment))->toFcm($owner)->toArray();
         $this->assertStringContainsString('/avatars/'.$owner->id.'/signed', $fcm['notification']['image']);
         $this->assertSame(1, $fcm['apns']['payload']['aps']['mutable-content']);
+        $this->assertSame($owner->name, $fcm['data']['sender_name']);
+        $this->assertSame((string) $owner->id, $fcm['data']['sender_id']);
+        $this->assertSame($fcm['notification']['image'], $fcm['data']['sender_avatar']);
         $this->assertSame($owner->id, (new MentionedInComment($comment))->toArray($owner)['author_id']);
     }
 }

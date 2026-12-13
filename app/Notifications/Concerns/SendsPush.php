@@ -46,16 +46,23 @@ trait SendsPush
     {
         [$title, $body] = $this->pushText();
         // Firebase fetches the picture itself, without signing in: a link signed for a week.
-        $image = $this->pushAuthor()?->signedAvatarUrl();
+        $author = $this->pushAuthor();
+        $image = $author?->signedAvatarUrl();
+        $data = $this->pushData();
+        if ($author !== null) {
+            // The iPhone's notification service shows the sender's face in
+            // place of the app icon (a "communication notification").
+            $data += ['sender_id' => $author->id, 'sender_name' => $author->name, 'sender_avatar' => $image ?? ''];
+        }
 
         $message = (new FcmMessage(notification: new FcmNotification(title: $title, body: $body, image: $image)))
-            ->data(array_map('strval', $this->pushData()));
+            ->data(array_map('strval', $data));
 
-        if ($image !== null) {
+        if ($author !== null) {
             // Android shows it on its own; iPhones need the app's notification
             // service extension to download it.
             $message->custom([
-                'apns' => ['payload' => ['aps' => ['mutable-content' => 1]], 'fcm_options' => ['image' => $image]],
+                'apns' => ['payload' => ['aps' => ['mutable-content' => 1]], 'fcm_options' => array_filter(['image' => $image])],
             ]);
         }
 

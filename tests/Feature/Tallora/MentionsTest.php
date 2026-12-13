@@ -177,7 +177,7 @@ class MentionsTest extends TestCase
 
             return $push->notification->title === 'Seong Bae asked you about Costco'
                 && $push->notification->body === '@Jane and this?'
-                && $push->data === ['kind' => 'entry-mention', 'organization_id' => (string) $seong->organization()->id, 'entry_id' => 'txn-1'];
+                && $push->data === ['kind' => 'entry-mention', 'organization_id' => (string) $seong->organization()->id, 'entry_id' => 'txn-1', 'sender_id' => (string) $seong->id, 'sender_name' => $seong->name, 'sender_avatar' => ''];
         });
     }
 }
