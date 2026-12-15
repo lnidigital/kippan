@@ -69,15 +69,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('transactions/{transaction}/comments', [CommentController::class, 'index'])->name('comments.index');
         Route::post('transactions/{transaction}/comments', [CommentController::class, 'store'])->name('comments.store');
         Route::put('transactions/{transaction}/needs-look', [CommentController::class, 'flag'])->name('comments.flag');
+        Route::put('comments/{comment}', [CommentController::class, 'update'])->whereNumber('comment')->name('comments.update');
         Route::delete('comments/{comment}', [CommentController::class, 'destroy'])->whereNumber('comment')->name('comments.destroy');
         Route::get('card-perks', [CardPerkController::class, 'index'])->name('card-perks.index');
         Route::get('card-perks/{perk}', [CardPerkController::class, 'show'])->whereNumber('perk')->name('card-perks.show');
         Route::put('card-perks/{perk}/today', [CardPerkController::class, 'today'])->whereNumber('perk')->name('card-perks.today');
         Route::get('card-perks/{perk}/comments', [CardPerkController::class, 'comments'])->whereNumber('perk')->name('card-perk-comments.index');
         Route::post('card-perks/{perk}/comments', [CardPerkController::class, 'storeComment'])->whereNumber('perk')->name('card-perk-comments.store');
+        Route::put('card-perk-comments/{comment}', [CardPerkController::class, 'updateComment'])->whereNumber('comment')->name('card-perk-comments.update');
         Route::delete('card-perk-comments/{comment}', [CardPerkController::class, 'destroyComment'])->whereNumber('comment')->name('card-perk-comments.destroy');
         Route::get('bill-rules/{bill}/comments', [BillCommentController::class, 'index'])->name('bill-comments.index');
         Route::post('bill-rules/{bill}/comments', [BillCommentController::class, 'store'])->name('bill-comments.store');
+        Route::put('bill-comments/{comment}', [BillCommentController::class, 'update'])->whereNumber('comment')->name('bill-comments.update');
         Route::delete('bill-comments/{comment}', [BillCommentController::class, 'destroy'])->whereNumber('comment')->name('bill-comments.destroy');
 
         Route::get('entry-extras', [TagController::class, 'extras'])->name('entry-extras');

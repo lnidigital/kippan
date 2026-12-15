@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Tallora\EditComment;
 use App\Actions\Tallora\PostComment;
 use App\Actions\Tallora\PostPerkComment;
 use App\Models\CardPerk;
@@ -99,6 +100,22 @@ class CardPerkController extends ApiController
     }
 
     /** Only the author can delete a comment. */
+    /** Changes the text of one of your own comments. */
+    public function updateComment(Request $request, int $comment, EditComment $edit): JsonResponse
+    {
+        $validated = $request->validate(['body' => ['required', 'string', 'max:'.PostComment::MAX_LENGTH]]);
+        $user = $this->user($request);
+        $model = CardPerkComment::query()
+            ->whereKey($comment)
+            ->where('user_id', $user->id)
+            ->whereHas('cardPerk', fn ($q) => $q->where('organization_id', $user->organization()->id))
+            ->firstOrFail();
+
+        $edit->handle($user, $model, $validated['body']);
+
+        return response()->json(['data' => $this->comment($model->refresh()->load('user:id,name'), $user)]);
+    }
+
     public function destroyComment(Request $request, int $comment): Response
     {
         $user = $this->user($request);
@@ -176,6 +193,7 @@ class CardPerkController extends ApiController
             'author_avatar' => $c->user?->apiAvatarUrl(),
             'mine' => $c->user_id === $viewer->id,
             'created_at' => $c->created_at?->toIso8601String(),
+            'edited' => $c->updated_at !== null && $c->created_at !== null && $c->updated_at->gt($c->created_at->copy()->addSeconds(5)),
         ];
     }
 }

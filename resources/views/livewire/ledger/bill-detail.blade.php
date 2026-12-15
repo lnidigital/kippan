@@ -2,6 +2,7 @@
 
 use App\Actions\Tallora\PostBillComment;
 use App\Actions\Tallora\PostComment;
+use App\Actions\Tallora\EditComment;
 use App\Models\BillRule as BillRuleModel;
 use App\Models\BillRuleComment;
 use App\Tallora\Data\BillRule;
@@ -87,6 +88,49 @@ new class extends Component {
 
         $this->reset('comment');
         unset($this->comments);
+    }
+
+    public ?int $editingCommentId = null;
+
+    public string $editingCommentBody = '';
+
+    public function startEditComment(int $id): void
+    {
+        $comment = $this->ownComment($id);
+
+        if ($comment !== null) {
+            $this->editingCommentId = $comment->id;
+            $this->editingCommentBody = $comment->body;
+            $this->resetErrorBag('editingCommentBody');
+        }
+    }
+
+    public function cancelEditComment(): void
+    {
+        $this->reset('editingCommentId', 'editingCommentBody');
+    }
+
+    public function saveEditComment(EditComment $edit): void
+    {
+        $comment = $this->editingCommentId !== null ? $this->ownComment($this->editingCommentId) : null;
+
+        if ($comment !== null) {
+            try {
+                $edit->handle(Auth::user(), $comment, $this->editingCommentBody);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->addError('editingCommentBody', (string) collect($e->errors())->flatten()->first());
+
+                return;
+            }
+        }
+
+        $this->cancelEditComment();
+        unset($this->comments);
+    }
+
+    protected function ownComment(int $id): ?BillRuleComment
+    {
+        return $this->model()?->comments()->where('user_id', Auth::id())->whereKey($id)->first();
     }
 
     public function deleteComment(int $id): void
@@ -194,15 +238,7 @@ new class extends Component {
                     @if ($this->comments->isNotEmpty())
                         <ul class="max-h-60 space-y-2 overflow-y-auto">
                             @foreach ($this->comments as $c)
-                                <li class="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60" wire:key="bill-comment-{{ $c->id }}" data-test="bill-comment">
-                                    <div class="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                        <span title="{{ $c->created_at?->setTimezone($zone)->format('j F Y, g:i a') }}">@if ($c->user_id !== auth()->id())<span class="inline-flex items-center gap-1 align-middle"><flux:avatar size="xs" circle :name="$c->user?->name ?? '?'" :initials="$c->user?->initials() ?? '?'" :src="$c->user?->avatarUrl()" /><span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $c->user?->name ?? __('Someone') }}</span></span> · @endif{{ $c->created_at === null || $c->created_at->gt(now()->subMinute()) ? __('Just now') : $c->created_at->diffForHumans() }}</span>
-                                        @if ($c->user_id === auth()->id())
-                                            <button type="button" class="hover:text-red-600" wire:click="deleteComment({{ $c->id }})" wire:confirm="{{ __('Delete this comment?') }}" data-test="bill-comment-delete">{{ __('Delete') }}</button>
-                                        @endif
-                                    </div>
-                                    <p class="mt-1 text-sm whitespace-pre-line break-words">{{ Mentions::highlight($c->body, $people) }}</p>
-                                </li>
+                                <x-ledger.comment-item :c="$c" :people="$people" :zone="$zone" :editing="$editingCommentId === $c->id" test="bill" />
                             @endforeach
                         </ul>
                     @endif
